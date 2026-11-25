@@ -11,7 +11,7 @@ import { api } from '../../platform'
 import { exportFramePng } from '../../export/exporter'
 import { useStore } from '../../state/store'
 import { projectDuration } from '../../types'
-import { Button, Checkbox, Field, IconButton, Slider, TextField, useT } from '../../ui'
+import { Button, Checkbox, Field, IconButton, notify, Slider, TextField, useT } from '../../ui'
 import { fmtTime } from '../../ui/format'
 import { stemProblem } from '../../../../shared/export-place'
 
@@ -61,10 +61,28 @@ export function useExportPlace(): { place: string | null; choose: () => Promise<
 export function NamePlace({ stem, onStem, place, onChoose }: { stem: string; onStem: (s: string) => void; place: string | null; onChoose: () => void }): JSX.Element {
   const t = useT()
   const bad = stemProblem(stem) !== null
+  const pasteName = async (): Promise<void> => {
+    try {
+      const text = api?.clipboardReadText ? await api.clipboardReadText() : await navigator.clipboard.readText()
+      const name = text.trim()
+      if (!name) {
+        notify({ text: t('refp.export.name.clipboardEmpty'), kind: 'info' })
+        return
+      }
+      onStem(name.slice(0, 180))
+    } catch {
+      notify({ text: t('refp.export.name.pasteFailed'), kind: 'error' })
+    }
+  }
   return (
     <div className="xw-where" data-testid="export.where">
       <Field label={t('refp.export.name')} hint={bad ? t('refp.export.name.bad') : undefined}>
-        <TextField size="sm" value={stem} onChange={onStem} invalid={bad} label={t('refp.export.name')} testid="export.name" />
+        <div className="xw-name">
+          <TextField size="sm" value={stem} onChange={onStem} invalid={bad} label={t('refp.export.name')} testid="export.name" />
+          {stem.length > 0
+            ? <IconButton className="xw-name-clear" size="sm" variant="ghost" icon="x" label={t('refp.export.name.clear')} onClick={() => onStem('')} testid="export.name.clear" />
+            : <IconButton className="xw-name-clear" size="sm" variant="ghost" icon="clipboard-paste" label={t('refp.export.name.paste')} onClick={() => void pasteName()} testid="export.name.paste" />}
+        </div>
       </Field>
       <Field label={t('refp.export.place')} hint={t('refp.export.place.hint')}>
         <div className="xw-place">

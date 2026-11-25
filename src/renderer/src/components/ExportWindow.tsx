@@ -79,6 +79,15 @@ const PRESET_KEY = 'snipp-export-preset'
 const YOUTUBE_KEY = 'snipp-export-youtube'
 /** The last bitrate typed by hand (Mb/s; 0: a quality choice). */
 const MBPS_KEY = 'snipp-export-mbps'
+const TARGET_KEY = 'snipp-export-target'
+const RESOLUTION_KEY = 'snipp-export-resolution'
+const FPS_KEY = 'snipp-export-fps'
+const QUALITY_KEY = 'snipp-export-quality'
+const VIDEO_FORMAT_KEY = 'snipp-export-video-format'
+const SOUND_FORMAT_KEY = 'snipp-export-sound-format'
+const VIDEO_NORMALIZE_KEY = 'snipp-export-video-normalize'
+const SOUND_NORMALIZE_KEY = 'snipp-export-sound-normalize'
+const ENCODER_KEY = 'snipp-export-encoder'
 const remembered = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
@@ -92,6 +101,20 @@ const remember = (key: string, v: string): void => {
   } catch {
     /* not kept */
   }
+}
+const rememberedChoice = <T extends string>(key: string, choices: readonly T[], fallback: T): T => {
+  const value = remembered(key)
+  return choices.includes(value as T) ? value as T : fallback
+}
+const rememberedNumber = (key: string, fallback: number, choices?: readonly number[]): number => {
+  const value = remembered(key)
+  const number = value === null ? NaN : Number(value)
+  if (!Number.isFinite(number)) return fallback
+  return choices && !choices.some((choice) => Math.abs(choice - number) < 1e-9) ? fallback : number
+}
+const rememberedFlag = (key: string, fallback: boolean): boolean => {
+  const value = remembered(key)
+  return value === '1' ? true : value === '0' ? false : fallback
 }
 
 /** A video or its sound alone: `path`, its file already chosen (several
@@ -143,23 +166,39 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   }
   const first = settingsOf(startPreset)
   const [preset, setPreset] = useState<ExportPreset>(startPreset)
-  const [target, setTarget] = useState<'shorts' | 'landscape'>(first.target)
-  const [resolutionScale, setResolutionScale] = useState(first.scale)
-  const [fps, setFps] = useState(project.settings.fps)
-  const [bitrateFactor, setBitrateFactor] = useState(QUALITY_HIGH_FACTOR)
+  const [target, setTarget] = useState<'shorts' | 'landscape'>(() => rememberedChoice(TARGET_KEY, ['shorts', 'landscape'], first.target))
+  const [resolutionScale, setResolutionScale] = useState(() => rememberedNumber(RESOLUTION_KEY, first.scale))
+  const [fps, setFps] = useState(() => rememberedNumber(FPS_KEY, project.settings.fps, FRAME_RATES))
+  const [bitrateFactor, setBitrateFactor] = useState(() => rememberedNumber(QUALITY_KEY, QUALITY_HIGH_FACTOR, [QUALITY_STANDARD, QUALITY_HIGH_FACTOR, QUALITY_MAXIMUM]))
   // (The last one typed comes back with the Custom preset: KLISTE-PLAN.md, item 5.)
   const [customMbps, setCustomMbps] = useState(() => customMbpsAtStart(startPreset, remembered(MBPS_KEY)))
-  const [videoFormat, setVideoFormat] = useState<ExportContainer>('mp4')
-  const [soundFormat, setSoundFormat] = useState<ExportContainer>('m4a')
+  const [videoFormat, setVideoFormat] = useState<ExportContainer>(() => rememberedChoice(VIDEO_FORMAT_KEY, EXPORT_FORMATS.filter((format) => !format.audioOnly).map((format) => format.id), 'mp4'))
+  const [soundFormat, setSoundFormat] = useState<ExportContainer>(() => rememberedChoice(SOUND_FORMAT_KEY, EXPORT_FORMATS.filter((format) => format.audioOnly).map((format) => format.id), 'm4a'))
   // Normalize: its own tick for the video and for the sound alone (phase Ç3
   // patch, S-4: on by default only under a YouTube preset, not carried into
   // Sound only).
-  const [videoNormalize, setVideoNormalize] = useState(normalizeByDefault('video', startPreset))
-  const [soundNormalize, setSoundNormalize] = useState(false)
-  const [youtube, setYoutube] = useState(first.youtube)
+  const [videoNormalize, setVideoNormalize] = useState(() => rememberedFlag(VIDEO_NORMALIZE_KEY, normalizeByDefault('video', startPreset)))
+  const [soundNormalize, setSoundNormalize] = useState(() => rememberedFlag(SOUND_NORMALIZE_KEY, false))
+  const [youtube, setYoutube] = useState(() => rememberedFlag(YOUTUBE_KEY, first.youtube))
   // The encoder (cila E): Automatic each time the window opens; Software is
   // the way out of a graphics card's encoder that misbehaves.
-  const [encoderPref, setEncoderPref] = useState<EncoderPref>('auto')
+  const [encoderPref, setEncoderPref] = useState<EncoderPref>(() => rememberedChoice(ENCODER_KEY, ['auto', 'software'], 'auto'))
+  // These are profile preferences, not project settings. Save on every change
+  // so closing the dialog or switching projects does not discard the choices.
+  useEffect(() => {
+    remember(PRESET_KEY, preset)
+    remember(MBPS_KEY, String(customMbps))
+    remember(TARGET_KEY, target)
+    remember(RESOLUTION_KEY, String(resolutionScale))
+    remember(FPS_KEY, String(fps))
+    remember(QUALITY_KEY, String(bitrateFactor))
+    remember(VIDEO_FORMAT_KEY, videoFormat)
+    remember(SOUND_FORMAT_KEY, soundFormat)
+    remember(VIDEO_NORMALIZE_KEY, videoNormalize ? '1' : '0')
+    remember(SOUND_NORMALIZE_KEY, soundNormalize ? '1' : '0')
+    remember(YOUTUBE_KEY, youtube ? '1' : '0')
+    remember(ENCODER_KEY, encoderPref)
+  }, [preset, customMbps, target, resolutionScale, fps, bitrateFactor, videoFormat, soundFormat, videoNormalize, soundNormalize, youtube, encoderPref])
   const vFmt = formatOf(videoFormat)
   const sFmt = formatOf(soundFormat)
   // A container this computer cannot encode moves, and the window says why

@@ -103,6 +103,10 @@ html.motion-off .xw-pre-spin { animation: none; }
 /* ---- REF-AB item 11: the name and place, the cover ---------------------------- */
 .xw-where { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-2) var(--space-3); }
 @media (max-width: 920px) { .xw-where { grid-template-columns: minmax(0, 1fr); } }
+.xw-name { position: relative; min-width: 0; }
+.xw-name .ui-input { width: 100%; padding-right: 34px; }
+.xw-name-clear { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); min-width: 26px; width: 26px; height: 26px; padding: 0; color: var(--danger); }
+.ui-btn.xw-name-clear:active:not(:disabled) { transform: translateY(-50%); }
 .xw-place { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
 .xw-place .ui-input { flex: 1; min-width: 0; color: var(--text-2); text-overflow: ellipsis; }
 .xw-cover { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: var(--border-w) solid var(--line); }

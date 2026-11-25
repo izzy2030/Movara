@@ -52,6 +52,10 @@ export const STRINGS_REF_P = {
 
   // ---- item 11: the export window's name, place and cover ----------------------------
   'refp.export.name': { en: 'Name', tr: 'Ad' },
+  'refp.export.name.clear': { en: 'Clear export name', tr: 'Dışa aktarma adını temizle' },
+  'refp.export.name.paste': { en: 'Paste export name', tr: 'Dışa aktarma adını yapıştır' },
+  'refp.export.name.clipboardEmpty': { en: 'There is no text on the clipboard.', tr: 'Panoda metin yok.' },
+  'refp.export.name.pasteFailed': { en: 'Could not read text from the clipboard.', tr: 'Panodaki metin okunamadı.' },
   'refp.export.place': { en: 'Place', tr: 'Yer' },
   'refp.export.place.none': { en: 'Not chosen yet: asked once on Export', tr: 'Henüz seçilmedi: Dışa aktar’da bir kez sorulur' },
   'refp.export.place.choose': { en: 'Choose the folder', tr: 'Klasörü seç' },

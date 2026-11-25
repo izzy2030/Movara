@@ -326,6 +326,8 @@ const api = {
   /** Text to the system clipboard (written by main: the page's own
    *  navigator.clipboard is refused by the locked-down permissions). */
   clipboardWriteText: (text: string): Promise<boolean> => ipcRenderer.invoke('clipboard:write-text', text),
+  /** Text from the system clipboard, requested by a direct user action. */
+  clipboardReadText: (): Promise<string> => ipcRenderer.invoke('clipboard:read-text'),
   /** Batch export: pick a destination folder once, then write files into it
    *  without a dialog per file. Main owns the path and confines the writes. */
   chooseFolder: (): Promise<string | null> => ipcRenderer.invoke('dialog:choose-folder'),

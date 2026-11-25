@@ -283,4 +283,13 @@ export function registerFileIpc(): void {
     clipboard.writeText(text)
     return true
   })
+  // Text paste is requested only by a button click in the renderer; keep the
+  // bridge text-only and bounded, like the write side.
+  ipcMain.handle('clipboard:read-text', () => {
+    try {
+      return clipboard.readText().slice(0, 4096)
+    } catch {
+      return ''
+    }
+  })
 }
