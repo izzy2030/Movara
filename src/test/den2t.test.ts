@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
+// Copyright (C) 2026 Movara contributors
 // The user's second try-out, worker T (DENEME-2-PLAN-T.md): clip.move's
 // shift (`by`), what an edit answer says it moved, the draft in the user's
 // words (a gap is not a cut through clips), the length warning and when the
@@ -160,9 +160,9 @@ test('Codex: its desktop app\'s codex.exe found through the app\'s aliases; the 
   assert.deepEqual(findAgents({ PATH: '', LOCALAPPDATA: local }, (p) => p === exe, 'win32', readlink), [{ id: 'codex', path: exe }])
   assert.deepEqual(findAgents({ PATH: '', LOCALAPPDATA: local }, (p) => p === exe, 'win32'), [], 'without a link reader as before')
   const file = w('C:', 'Users', 'me', 'AppData', 'Roaming', 'Snipp Dev', 'agent.json')
-  const line = codexPersistLine(file, 'snippstudio', 'win32')
-  assert.equal(line, `[Environment]::SetEnvironmentVariable('SNIPPSTUDIO_TOKEN', (Get-Content -LiteralPath '${file}' -Raw | ConvertFrom-Json).token, 'User')`)
-  assert.equal(codexPersistLine(file, 'snippstudio', 'linux'), undefined)
+  const line = codexPersistLine(file, 'movara', 'win32')
+  assert.equal(line, `[Environment]::SetEnvironmentVariable('MOVARA_TOKEN', (Get-Content -LiteralPath '${file}' -Raw | ConvertFrom-Json).token, 'User')`)
+  assert.equal(codexPersistLine(file, 'movara', 'linux'), undefined)
   // (Since SIHIRBAZ-PLAN.md: compared with the file's key inside PowerShell; tested in sihirbaz.test.ts.)
-  assert.match(codexEnvQueryArgs('snippstudio', file).at(-1) ?? '', /^\$v = \[Environment\]::GetEnvironmentVariable\('SNIPPSTUDIO_TOKEN', 'User'\)/)
+  assert.match(codexEnvQueryArgs('movara', file).at(-1) ?? '', /^\$v = \[Environment\]::GetEnvironmentVariable\('MOVARA_TOKEN', 'User'\)/)
 })

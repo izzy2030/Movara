@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
+// Copyright (C) 2026 Movara contributors
 // Security patch, item 1 (K-G1, K-G2, B-G1): a program planted in the
 // project folder (claude.bat, claude.cmd, codex.cmd, node.bat, node.cmd,
 // node.exe) must never run in place of the agent or of the `node` its npm
@@ -107,9 +107,9 @@ test('item 1: every agent start gets NoDefaultCurrentDirectoryInExePath=1 on Win
 test('item 1: the copied add lines name the agent by its full path', () => {
   const claude: AgentFound = { id: 'claude', path: 'C:\\Users\\u\\AppData\\Roaming\\npm\\claude.cmd' }
   const codex: AgentFound = { id: 'codex', path: "C:\\O'Neil\\bin\\codex.cmd" }
-  assert.match(claudeAddLine('C:\\p\\agent.json', URL_, 'snippstudio-dev', 'win32', claude.path), /^\$env:NoDefaultCurrentDirectoryInExePath = '1'; .*& 'C:\\Users\\u\\AppData\\Roaming\\npm\\claude\.cmd' mcp add /)
-  assert.match(codexAddLine(URL_, 'snippstudio-dev', 'win32', codex.path), /^\$env:NoDefaultCurrentDirectoryInExePath = '1'; & 'C:\\O''Neil\\bin\\codex\.cmd' mcp remove /)
-  assert.equal(codexAddLine(URL_, 'snippstudio', 'linux', '/opt/bin/codex').startsWith("'/opt/bin/codex' mcp remove "), true)
+  assert.match(claudeAddLine('C:\\p\\agent.json', URL_, 'movara-dev', 'win32', claude.path), /^\$env:NoDefaultCurrentDirectoryInExePath = '1'; .*& 'C:\\Users\\u\\AppData\\Roaming\\npm\\claude\.cmd' mcp add /)
+  assert.match(codexAddLine(URL_, 'movara-dev', 'win32', codex.path), /^\$env:NoDefaultCurrentDirectoryInExePath = '1'; & 'C:\\O''Neil\\bin\\codex\.cmd' mcp remove /)
+  assert.equal(codexAddLine(URL_, 'movara', 'linux', '/opt/bin/codex').startsWith("'/opt/bin/codex' mcp remove "), true)
 })
 
 for (const plants of SETS) {
@@ -127,7 +127,7 @@ for (const plants of SETS) {
           // The add line the Settings window copies, in the user's own
           // PowerShell (nothing of the app in its environment), started in
           // the very folder that holds the planted programs: remove, then add.
-          const line = name === 'codex' ? codexAddLine(URL_, 'snippstudio-dev', 'win32', agent.path) : claudeAddLine(w.settings, URL_, 'snippstudio-dev', 'win32', agent.path)
+          const line = name === 'codex' ? codexAddLine(URL_, 'movara-dev', 'win32', agent.path) : claudeAddLine(w.settings, URL_, 'movara-dev', 'win32', agent.path)
           const c = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-Command', line], { cwd: w.proj, env: { ...process.env } as Record<string, string>, windowsHide: true, timeout: 60_000, encoding: 'utf8' })
           assert.equal(c.status, 0, c.stderr)
           check('copied add line', name, `${name} ${name}`)
@@ -136,7 +136,7 @@ for (const plants of SETS) {
           // profile; here even in the project folder).
           assert.equal(await agentVersion(agent, w.proj), '9.8.7', `version query (${name})`)
           check('version query', name)
-          await agentQuery(agent, ['mcp', 'get', 'snippstudio-dev'], w.proj, null, 30_000)
+          await agentQuery(agent, ['mcp', 'get', 'movara-dev'], w.proj, null, 30_000)
           check('registration check', name)
         }
       })
@@ -157,7 +157,7 @@ test('item 1: PowerShell itself never runs a program from the current folder by 
       assert.match(r.stderr, /claude/)
       assert.equal(w.planted(), '')
       // And the line the app gives when no agent is installed is that one.
-      assert.match(claudeAddLine(w.settings, URL_, 'snippstudio-dev', 'win32'), /; claude mcp add --transport http /)
+      assert.match(claudeAddLine(w.settings, URL_, 'movara-dev', 'win32'), /; claude mcp add --transport http /)
     })
   } finally {
     rmSync(w.root, { recursive: true, force: true })

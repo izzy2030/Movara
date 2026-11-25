@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// The way to connect (SnippStudio DIS-MCP-PLAN.md; since SIHIRBAZ-PLAN.md
+// Copyright (C) 2026 Movara contributors
+// The way to connect (Movara DIS-MCP-PLAN.md; since SIHIRBAZ-PLAN.md
 // through the connection wizard of Settings → Agent connection): the app
 // added to Claude Code (and Codex) once. Step 2 copies a line that holds no
 // key; the line, run here by a real shell (PowerShell on Windows), hands a
@@ -38,7 +38,7 @@ export async function run({ relaunch, lib }) {
     const c = app.cdp
     const clipboard = () => app.events().filter((e) => e.type === 'clipboard').at(-1)?.text
     const url = `http://127.0.0.1:${app.agentPort}/mcp`
-    const name = 'snippstudio-dev'
+    const name = 'movara-dev'
     const row = (id) => c.attr(`settings.agent.row.${id}`, 'data-say')
     const waitRow = (id, say, what = `${id}: ${say}`) => c.waitFor(what, async () => (await row(id)) === say, 40_000)
 
@@ -124,7 +124,7 @@ export async function run({ relaunch, lib }) {
     await c.click('settings.agent.register')
     await c.waitFor('the codex line', () => clipboard()?.includes(' mcp add '))
     const codex = (await status(c)).agents.find((a) => a.id === 'codex').path
-    const variable = 'SNIPPSTUDIO_DEV_TOKEN'
+    const variable = 'MOVARA_DEV_TOKEN'
     const line = clipboard()
     assert.equal(line.includes(fresh), false, 'no key in the codex line')
     let add = line

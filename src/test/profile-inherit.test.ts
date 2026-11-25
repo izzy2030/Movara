@@ -40,20 +40,20 @@ function oldProfile(appData: string, name: string, recents = '[{"path":"C:\\\\v\
   return dir
 }
 
-test('the older folders are "Snipp Dev" and "Snipp", and the copy is only the user\'s setup', () => {
-  assert.deepEqual([...INHERIT_FROM], ['Snipp Dev', 'Snipp'])
+test('older profiles are eligible migration sources, and the copy is only the user\'s setup', () => {
+  assert.deepEqual([...INHERIT_FROM], ['SnippStudio Dev', 'SnippStudio', 'Snipp Dev', 'Snipp'])
   assert.deepEqual([...INHERITED_ITEMS], ['recents.json', 'Local Storage'])
 })
 
 test('a new profile gets the setup of the older app; the older folder is not written', () => {
   const appData = mkdtempSync(path.join(tmpdir(), 'inherit-'))
   try {
-    const old = oldProfile(appData, 'Snipp Dev')
+    const old = oldProfile(appData, 'SnippStudio Dev')
     const before = snapshot(old)
-    const target = path.join(appData, 'SnippStudio Dev')
+    const target = path.join(appData, 'Movara Dev')
     assert.equal(profileIsNew(target), true)
     const r = inheritProfile(target, appData, INHERIT_FROM)
-    assert.deepEqual(r, { from: 'Snipp Dev', copied: ['recents.json', 'Local Storage'] })
+    assert.deepEqual(r, { from: 'SnippStudio Dev', copied: ['recents.json', 'Local Storage'] })
     assert.equal(readFileSync(path.join(target, 'recents.json'), 'utf8'), readFileSync(path.join(old, 'recents.json'), 'utf8'))
     assert.ok(existsSync(path.join(target, 'Local Storage', 'leveldb', '000003.log')))
     // Never: the token, the restore points, models, Chromium's lock.
@@ -78,7 +78,7 @@ test('a profile in use is never written over, and with no older folder nothing h
   try {
     oldProfile(appData, 'Snipp')
     // In use: it has its own recents (no marker: made before this phase).
-    const used = path.join(appData, 'SnippStudio')
+    const used = path.join(appData, 'Movara')
     mkdirSync(used, { recursive: true })
     writeFileSync(path.join(used, 'recents.json'), '[]')
     assert.equal(profileIsNew(used), false)
@@ -87,7 +87,7 @@ test('a profile in use is never written over, and with no older folder nothing h
     // Nothing older beside it: no copy, but the marker (it is not asked again).
     const lone = mkdtempSync(path.join(tmpdir(), 'inherit-lone-'))
     try {
-      const target = path.join(lone, 'SnippStudio')
+      const target = path.join(lone, 'Movara')
       assert.equal(inheritProfile(target, lone, INHERIT_FROM), null)
       assert.ok(existsSync(path.join(target, MARKER)))
       assert.equal(profileIsNew(target), false)
@@ -110,14 +110,14 @@ test('of two older folders, the one used last; never the new folder itself', () 
       utimesSync(path.join(dev, i), old, old)
       utimesSync(path.join(rel, i), recent, recent)
     }
-    assert.equal(pickSource(appData, INHERIT_FROM, path.join(appData, 'SnippStudio')), 'Snipp')
+    assert.equal(pickSource(appData, INHERIT_FROM, path.join(appData, 'Movara')), 'Snipp')
     for (const i of INHERITED_ITEMS) utimesSync(path.join(dev, i), recent, recent)
-    // A tie: the first named ("Snipp Dev", the daily copy of the last weeks).
-    assert.equal(pickSource(appData, INHERIT_FROM, path.join(appData, 'SnippStudio')), 'Snipp Dev')
+    // A tie: the first available older development copy wins.
+    assert.equal(pickSource(appData, INHERIT_FROM, path.join(appData, 'Movara')), 'Snipp Dev')
     assert.equal(pickSource(appData, ['Snipp Dev'], dev), null)
-    const r = inheritProfile(path.join(appData, 'SnippStudio'), appData, INHERIT_FROM)
+    const r = inheritProfile(path.join(appData, 'Movara'), appData, INHERIT_FROM)
     assert.equal(r?.from, 'Snipp Dev')
-    assert.equal(readFileSync(path.join(appData, 'SnippStudio', 'recents.json'), 'utf8'), '["dev"]')
+    assert.equal(readFileSync(path.join(appData, 'Movara', 'recents.json'), 'utf8'), '["dev"]')
   } finally {
     rmSync(appData, { recursive: true, force: true })
   }

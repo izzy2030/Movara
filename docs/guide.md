@@ -1,8 +1,8 @@
-# SnippStudio user guide
+# Movara user guide
 
 [Türkçe](kullanim.md) · [Working with an agent](agents.md)
 
-SnippStudio is a video editor for Windows that also lets an AI agent you already use work on your project. Everything here runs on your computer: your media is not uploaded anywhere, and the app itself never goes online.
+Movara is an easy-to-use video editor for Windows. Drop footage on the timeline, cut and arrange clips, then export locally. If you use an AI agent, it can suggest edits as a draft for you to review. Your media stays on your computer, and the app itself never goes online.
 
 The interface is in English by default. **File → Language → Türkçe** switches it to Turkish; the choice is kept.
 
@@ -15,7 +15,7 @@ To try everything without your own footage, use **File → Help → Open the sam
 1. **Bring your media.** **Import** in the media panel (left), or drop files and whole folders onto the window. Videos, pictures and sound are all accepted. A dropped folder stays one item you can open.
 2. **The timeline.** Click **+** on a file to add it at the end of the timeline, or drag it where you want it. **S** splits at the playhead, dragging a clip's edge trims it, dragging a clip moves it. **Ctrl+Z** undoes.
 3. **The preview** plays the timeline as it will be exported. **Space** plays and pauses.
-4. **Agent access** (the switch in the top bar) lets an AI agent you already use work on the project. Add the agent once in **Settings → Agent connection** (the gear in the top bar): for Claude Code, run its command once in your own terminal, and from then on every Claude Code chat sees the tools while SnippStudio is open and access is on (see [Working with an agent](agents.md)). You give the agent its work in its own chat, or send it from here: write it in the **command box** under the Inspector and press **Send**, or **Send to agent** on the Notes tab; while the agent waits (its `wait` tool) it gets it in its chat at once. The box also holds the app's own ready jobs (cut silences, subtitles, even out the loudness…), done here.
+4. **Agent access** (the switch in the top bar) lets an AI agent you already use work on the project. Add the agent once in **Settings → Agent connection** (the gear in the top bar): for Claude Code, run its command once in your own terminal, and from then on every Claude Code chat sees the tools while Movara is open and access is on (see [Working with an agent](agents.md)). You give the agent its work in its own chat, or send it from here: write it in the **command box** under the Inspector and press **Send**, or **Send to agent** on the Notes tab; while the agent waits (its `wait` tool) it gets it in its chat at once. The box also holds the app's own ready jobs (cut silences, subtitles, even out the loudness…), done here.
 5. **Export** (top right) writes the video.
 
 ## How the work goes

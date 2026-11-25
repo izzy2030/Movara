@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// Adding the app to Claude Code once (SnippStudio DIS-MCP-PLAN.md): the line
+// Copyright (C) 2026 Movara contributors
+// Adding the app to Claude Code once (Movara DIS-MCP-PLAN.md): the line
 // the user runs (three platforms, two copies, quoting), what the check reads
 // out of `claude mcp get`, and the line itself run by a real PowerShell / sh
 // against a stand-in `claude` that only writes down its arguments.
@@ -18,9 +18,9 @@ import { registeredServerName } from '../shared/product'
 
 const urlOf = (channel: 'dev' | 'release'): string => `http://127.0.0.1:${agentPortFor(channel)}/mcp`
 
-test('each copy has its own name and port: release snippstudio 47810, dev snippstudio-dev 47811', () => {
-  assert.equal(registeredServerName('release'), 'snippstudio')
-  assert.equal(registeredServerName('dev'), 'snippstudio-dev')
+test('each copy has its own name and port: release movara 47810, dev movara-dev 47811', () => {
+  assert.equal(registeredServerName('release'), 'movara')
+  assert.equal(registeredServerName('dev'), 'movara-dev')
   assert.equal(urlOf('release'), 'http://127.0.0.1:47810/mcp')
   assert.equal(urlOf('dev'), 'http://127.0.0.1:47811/mcp')
 })
@@ -28,7 +28,7 @@ test('each copy has its own name and port: release snippstudio 47810, dev snipps
 test('Windows: one PowerShell line; the key is read from the profile file, never written in it', () => {
   for (const channel of ['release', 'dev'] as const) {
     const name = registeredServerName(channel)
-    const file = `C:\\Users\\a\\AppData\\Roaming\\SnippStudio${channel === 'dev' ? ' Dev' : ''}\\agent.json`
+    const file = `C:\\Users\\a\\AppData\\Roaming\\Movara${channel === 'dev' ? ' Dev' : ''}\\agent.json`
     const line = claudeAddLine(file, urlOf(channel), name, 'win32', 'C:\\Users\\a\\AppData\\Roaming\\npm\\claude.cmd')
     assert.equal(line, [
       "$env:NoDefaultCurrentDirectoryInExePath = '1'",
@@ -40,27 +40,27 @@ test('Windows: one PowerShell line; the key is read from the profile file, never
     assert.equal(line.includes('\n'), false)
   }
   // Not found: a bare claude. A quote in a path is doubled for PowerShell.
-  const bare = claudeAddLine("C:\\Users\\o'neil\\SnippStudio\\agent.json", urlOf('release'), 'snippstudio', 'win32')
-  assert.ok(bare.includes("-LiteralPath 'C:\\Users\\o''neil\\SnippStudio\\agent.json'"), bare)
-  assert.ok(bare.includes('{ claude mcp remove --scope user snippstudio *> $null; claude mcp add '), bare)
+  const bare = claudeAddLine("C:\\Users\\o'neil\\Movara\\agent.json", urlOf('release'), 'movara', 'win32')
+  assert.ok(bare.includes("-LiteralPath 'C:\\Users\\o''neil\\Movara\\agent.json'"), bare)
+  assert.ok(bare.includes('{ claude mcp remove --scope user movara *> $null; claude mcp add '), bare)
   // A relative program path is never used.
-  assert.ok(claudeAddLine('C:\\p\\agent.json', urlOf('dev'), 'snippstudio-dev', 'win32', 'claude.cmd').includes('{ claude mcp remove'))
+  assert.ok(claudeAddLine('C:\\p\\agent.json', urlOf('dev'), 'movara-dev', 'win32', 'claude.cmd').includes('{ claude mcp remove'))
 })
 
 test('macOS and Linux: sh; the key read by sed from the profile file', () => {
   for (const platform of ['darwin', 'linux']) {
     for (const channel of ['release', 'dev'] as const) {
       const name = registeredServerName(channel)
-      const file = "/Users/o'neil/Library/Application Support/SnippStudio/agent.json"
+      const file = "/Users/o'neil/Library/Application Support/Movara/agent.json"
       const line = claudeAddLine(file, urlOf(channel), name, platform, '/opt/homebrew/bin/claude')
       assert.equal(line, [
-        `k="$(sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' '/Users/o'\\''neil/Library/Application Support/SnippStudio/agent.json')"`,
+        `k="$(sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' '/Users/o'\\''neil/Library/Application Support/Movara/agent.json')"`,
         `if [ -n "$k" ]; then '/opt/homebrew/bin/claude' mcp remove --scope user ${name} >/dev/null 2>&1; '/opt/homebrew/bin/claude' mcp add --transport http --scope user ${name} '${urlOf(channel)}' --header "Authorization: Bearer $k"; fi`
       ].join('; '))
       assert.equal(/\$env:|Get-Content/.test(line), false)
     }
   }
-  assert.ok(claudeAddLine('/a/agent.json', urlOf('release'), 'snippstudio', 'linux').includes('then claude mcp remove'))
+  assert.ok(claudeAddLine('/a/agent.json', urlOf('release'), 'movara', 'linux').includes('then claude mcp remove'))
 })
 
 test('only a plain server name goes into the line', () => {
@@ -71,7 +71,7 @@ const TOKEN = 'k'.repeat(43)
 const want = { url: urlOf('release'), token: TOKEN, serverOn: true }
 const GOT = (lines: string[]): { code: number; output: string } => ({ code: 0, output: lines.join('\n') + '\n' })
 const OK = [
-  'snippstudio:',
+  'movara:',
   '  Scope: User config (available in all your projects)',
   '  Status: ✔ Connected',
   '  Type: http',
@@ -79,13 +79,13 @@ const OK = [
   '  Headers:',
   `    Authorization: Bearer ${TOKEN}`,
   '',
-  'To remove this server, run: claude mcp remove snippstudio -s user'
+  'To remove this server, run: claude mcp remove movara -s user'
 ]
 
 test('the check reads `claude mcp get`: there, not there, an old key, another address', () => {
   assert.equal(registrationState(GOT(OK), want), 'ok')
   assert.equal(registrationState({ code: 0, output: GOT(OK).output.replace(/\n/g, '\r\n') }, want), 'ok')
-  assert.equal(registrationState({ code: 1, output: 'No MCP server named "snippstudio". Configured servers: videohub\n' }, want), 'missing')
+  assert.equal(registrationState({ code: 1, output: 'No MCP server named "movara". Configured servers: videohub\n' }, want), 'missing')
   assert.equal(registrationState(GOT(OK.map((l) => l.replace(TOKEN, 'x'.repeat(43)))), want), 'oldKey', 'another key')
   assert.equal(registrationState(GOT(OK.map((l) => l.replace('47810', '47811'))), want), 'stale', 'another port')
   assert.equal(registrationState(GOT(OK.map((l) => l.replace('Type: http', 'Type: stdio'))), want), 'stale')
@@ -125,12 +125,12 @@ test('the Windows line, run by PowerShell, hands claude exactly these arguments 
     const fake = standIn(dir)
     const file = path.join(dir, 'agent.json')
     writeFileSync(file, JSON.stringify({ enabled: true, token: TOKEN }))
-    const line = claudeAddLine(file, urlOf('dev'), 'snippstudio-dev', 'win32', fake.cmd)
+    const line = claudeAddLine(file, urlOf('dev'), 'movara-dev', 'win32', fake.cmd)
     const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', line], { encoding: 'utf8', timeout: 60_000, windowsHide: true })
     assert.equal(r.status, 0, r.stderr)
     assert.deepEqual(fake.calls(), [
-      ['mcp', 'remove', '--scope', 'user', 'snippstudio-dev'],
-      ['mcp', 'add', '--transport', 'http', '--scope', 'user', 'snippstudio-dev', 'http://127.0.0.1:47811/mcp', '--header', `Authorization: Bearer ${TOKEN}`]
+      ['mcp', 'remove', '--scope', 'user', 'movara-dev'],
+      ['mcp', 'add', '--transport', 'http', '--scope', 'user', 'movara-dev', 'http://127.0.0.1:47811/mcp', '--header', `Authorization: Bearer ${TOKEN}`]
     ])
     assert.equal(line.includes(TOKEN), false)
     assert.equal(r.stdout.includes(TOKEN), false, 'the key is not printed')
@@ -154,12 +154,12 @@ test('the sh line, run by sh, hands claude exactly these arguments', { skip: !ha
     const file = path.join(dir, 'agent.json')
     writeFileSync(file, JSON.stringify({ enabled: true, token: TOKEN }, null, 2))
     const posix = (p: string): string => (process.platform === 'win32' ? p.replace(/^([A-Za-z]):/, (_m, d: string) => `/${d.toLowerCase()}`).replace(/\\/g, '/') : p)
-    const line = claudeAddLine(posix(file), urlOf('release'), 'snippstudio', 'linux', posix(fake.sh))
+    const line = claudeAddLine(posix(file), urlOf('release'), 'movara', 'linux', posix(fake.sh))
     const r = spawnSync('sh', ['-c', line], { encoding: 'utf8', timeout: 60_000, windowsHide: true })
     assert.equal(r.status, 0, r.stderr)
     assert.deepEqual(fake.calls(), [
-      ['mcp', 'remove', '--scope', 'user', 'snippstudio'],
-      ['mcp', 'add', '--transport', 'http', '--scope', 'user', 'snippstudio', 'http://127.0.0.1:47810/mcp', '--header', `Authorization: Bearer ${TOKEN}`]
+      ['mcp', 'remove', '--scope', 'user', 'movara'],
+      ['mcp', 'add', '--transport', 'http', '--scope', 'user', 'movara', 'http://127.0.0.1:47810/mcp', '--header', `Authorization: Bearer ${TOKEN}`]
     ])
   } finally {
     rmSync(dir, { recursive: true, force: true })

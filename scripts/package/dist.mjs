@@ -60,6 +60,7 @@ if (source?.dirty && !args['allow-dirty']) {
 
 let failed = 0
 try {
+  run('Movara app and project icons', node, [join(APP, 'scripts', 'package', 'render-brand-icons.mjs')])
   run('build (release copy)', node, [vite, 'build'], { SNIPP_CHANNEL: 'release' })
   run('speech model', node, [join(APP, 'scripts', 'package', 'models.mjs')])
   run('electron-builder', node, [builder, platform, ...(args.dir ? ['--dir'] : []), '--config', 'electron-builder.config.cjs', `-c.directories.output=${out}`, '--publish', 'never'])

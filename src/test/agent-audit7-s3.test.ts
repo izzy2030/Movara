@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// SnippStudio phase 7 audit patch (tarifler\FAZ7-YAMA.md), S3: the user's own agent settings are not written, on the real disk.
+// Copyright (C) 2026 Movara contributors
+// Movara phase 7 audit patch (tarifler\FAZ7-YAMA.md), S3: the user's own agent settings are not written, on the real disk.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -58,9 +58,9 @@ test('S3: the copied parts of every agent write nothing in the user\'s home: .co
     // Every part the Settings window copies, for every agent (since
     // TERMINAL-YOK-PLAN.md the app starts no agent: the parts are all).
     agentEnv(process.env, {})
-    claudeAddLine(settings, url, 'snippstudio-dev', 'win32')
-    codexAddLine(url, 'snippstudio-dev', 'win32')
-    codexEnvLine(settings, 'snippstudio-dev', 'win32')
+    claudeAddLine(settings, url, 'movara-dev', 'win32')
+    codexAddLine(url, 'movara-dev', 'win32')
+    codexEnvLine(settings, 'movara-dev', 'win32')
     openCodeConfig(url)
     tokenSetupLine(settings)
     antigravityPrintLine(settings, url, 'win32')

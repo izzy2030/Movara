@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
+// Copyright (C) 2026 Movara contributors
 // The final security audit (23 Nov 2026, haritalar/_guvenlik-son-rapor.md).
 // G1: PowerShell reads the typographic single quotes (U+2018 to U+201B) as a
 // quote. The lines the connection wizard copies and the app's own key check
@@ -25,17 +25,17 @@ test('psq doubles every quote PowerShell knows, and only those', () => {
 })
 
 test('every line built for Windows quotes the path with psq', () => {
-  const file = `C:\\Users\\O\u2019Brien\\AppData\\Roaming\\SnippStudio\\agent.json`
+  const file = `C:\\Users\\O\u2019Brien\\AppData\\Roaming\\Movara\\agent.json`
   const quoted = psq(file)
   const url = 'http://127.0.0.1:47811/mcp'
   const lines = [
-    claudeAddLine(file, url, 'snippstudio', 'win32'),
-    codexPersistLine(file, 'snippstudio', 'win32')!,
-    codexRegisterLine(file, url, 'snippstudio', 'win32'),
+    claudeAddLine(file, url, 'movara', 'win32'),
+    codexPersistLine(file, 'movara', 'win32')!,
+    codexRegisterLine(file, url, 'movara', 'win32'),
     antigravityPrintLine(file, url, 'win32'),
     tokenSetupLine(file, 'win32'),
     startLine(tokenSetupLine(file, 'win32'), 'opencode', 'win32', `C:\\Users\\O\u2019Brien\\bin\\opencode.cmd`),
-    codexEnvQueryArgs('snippstudio', file).at(-1)!
+    codexEnvQueryArgs('movara', file).at(-1)!
   ]
   for (const l of lines) {
     assert.ok(l.includes(quoted), l)
@@ -54,7 +54,7 @@ test('PowerShell: a profile path holding typographic quotes is read as a path, n
       const file = path.join(dir, 'agent.json')
       const token = 'T' + 'k'.repeat(40)
       writeFileSync(file, JSON.stringify({ enabled: true, token }))
-      const name = 'snippstudio-dev'
+      const name = 'movara-dev'
       const env = { ...process.env, [codexTokenEnv(name)]: token }
       const run = (args: string[]): string => execFileSync(ps, args, { cwd: root, env, encoding: 'utf8', windowsHide: true, timeout: 60_000 }).trim()
       // The app's own check: one word, Same.

@@ -4,7 +4,8 @@
 //
 // The app's profile folder is named after the product (shared/product.ts), so
 // a renamed app starts with an empty one. When that folder is new and an older
-// app's folder is there (product.json `inheritFrom`: "Snipp Dev", "Snipp"),
+// app's folder is there (product.json `inheritFrom`: "SnippStudio Dev",
+// "SnippStudio", "Snipp Dev", "Snipp"),
 // the user's own setup is COPIED over, once:
 //   - recents.json       the Projects list (its folders to watch included)
 //   - Local Storage/     the interface preferences and the keyboard shortcuts

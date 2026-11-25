@@ -135,6 +135,7 @@ jobs:
           SNIPP_CHANNEL: release
         run: |
           mkdir -p models-dist
+          node scripts/package/render-brand-icons.mjs
           npx electron-vite build
           npx electron-builder ${{ matrix.dist }} --config electron-builder.config.cjs --publish never
 
@@ -144,8 +145,8 @@ jobs:
           case "$RUNNER_OS" in
             Linux)   APP=$(ls release/*.AppImage | head -1); chmod +x "$APP"
                      xvfb-run -a "$APP" --appimage-extract-and-run --no-sandbox --user-data-dir="$RUNNER_TEMP/p" & ;;
-            macOS)   release/mac-arm64/SnippStudio.app/Contents/MacOS/SnippStudio --user-data-dir="$RUNNER_TEMP/p" & ;;
-            Windows) release/win-unpacked/SnippStudio.exe --user-data-dir="$RUNNER_TEMP/p" & ;;
+            macOS)   release/mac-arm64/Movara.app/Contents/MacOS/Movara --user-data-dir="$RUNNER_TEMP/p" & ;;
+            Windows) release/win-unpacked/Movara.exe --user-data-dir="$RUNNER_TEMP/p" & ;;
           esac
           PID=$!
           sleep 20
@@ -154,7 +155,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: snippstudio-${{ runner.os }}
+          name: movara-${{ runner.os }}
           path: |
             release/*.exe
             release/*.dmg

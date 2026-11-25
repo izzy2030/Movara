@@ -1,17 +1,17 @@
-# SnippStudio
+# Movara
 
 [English](README.md)
 
-Windows için, bütünüyle kendi bilgisayarınızda çalışan ve zaten kullandığınız
-bir yapay zekâ ajanıyla birlikte çalışmak üzere yapılmış bir video editörü.
-Görüntülerinizi çizelgeye koyarsınız, ne istediğinizi yazarsınız, ajan işi
-taslak olarak yapar; kabul etmeden önce yalnız değişeni izlersiniz.
+Windows için, bütünüyle bilgisayarınızda çalışan, kullanımı kolay bir video
+düzenleyici. Görüntüleri çizelgeye bırakın, klipleri kesin ve sıralayın, sonra
+yerel olarak dışa aktarın. Yapay zekâ ajanı kullanıyorsanız, düzenlemeleri
+inceleyebileceğiniz bir taslak olarak önerebilir.
 
 Hesap yok, bulut yok, kullanım verisi toplama yok. Kurgu, altyazı, efektler ve
 dışa aktarma bilgisayarınızda yapılır; uygulamanın kendisi internete hiç
 çıkmaz.
 
-Windows · GPL-3.0-or-later · *SnippStudio bir çalışma adıdır.*
+Windows · GPL-3.0-or-later · Kolay ve yerel video düzenleme.
 
 ![Çizelgesinde medya olan editör](docs/images/editor-tr.png)
 
@@ -52,24 +52,24 @@ Kullanım kılavuzunun tamamı [`docs/kullanim.md`](docs/kullanim.md)
 
 ## Ajanla çalışmak
 
-Üst çubukta **Ajan erişimi**'ni açın. SnippStudio yalnız
+Üst çubukta **Ajan erişimi**'ni açın. Movara yalnız
 `127.0.0.1` üzerinde, anahtarla korunan küçük bir MCP sunucusu açar; ajan
 birkaç araç alır (`project`, `transcript`, `frames`, `changes`, `analyze`,
 `edit`, `notes`, `job`, `code_clip`). Düzenlemeleri tek bir taslakta toplanır:
 önizlenir, bir kısmı kabul edilir ya da reddedilir; "ajandan önceki hâle dön"
 tek geri alma adımıdır. Claude Code (ya da Codex) bir kez eklenir (**Ayarlar →
-Ajan bağlantısı** komutu kopyalar); sonra her Claude Code sohbeti, SnippStudio
-açıkken araçları görür. Ajan kendi sohbetinden çalışır: SnippStudio'nun kendi
+Ajan bağlantısı** komutu kopyalar); sonra her Claude Code sohbeti, Movara
+açıkken araçları görür. Ajan kendi sohbetinden çalışır: Movara'nun kendi
 terminali yoktur, hiçbir ajanı kendisi başlatmaz.
 
 | Ajan | Durum |
 |---|---|
 | Claude Code | sınandı |
 | Codex | deneysel, doğrulanmadı |
-| OpenCode | deneysel, doğrulanmadı (SnippStudio'nun verdiği ayarlarla siz başlatırsınız) |
+| OpenCode | deneysel, doğrulanmadı (Movara'nun verdiği ayarlarla siz başlatırsınız) |
 | Antigravity | deneysel, gerçek bir kurulumla hiç denenmedi |
 
-Ajan sizin programınızdır, sizin hesabınızla çalışır: SnippStudio onun
+Ajan sizin programınızdır, sizin hesabınızla çalışır: Movara onun
 anahtarlarını okumaz, saklamaz, yazmaz ve kendi başına hiçbir yapay zekâ
 çağrısı yapmaz. Ajana bir animasyonu nasıl çizeceğini de söylemez; ajanın
 yazdığı sayfayı oynatır. Ajana ne gider, ne gitmez:
@@ -77,7 +77,7 @@ yazdığı sayfayı oynatır. Ajana ne gider, ne gitmez:
 
 ## Kurulum
 
-Sürümler sayfasından kurulumu (`SnippStudio Setup <sürüm>.exe`) ya da zip'lenmiş
+Sürümler sayfasından kurulumu (`Movara Setup <sürüm>.exe`) ya da zip'lenmiş
 klasörü indirin ve `SHA256SUMS.txt` ile karşılaştırın.
 
 - **Kurulum kod imzalı değildir**; Windows SmartScreen çalıştırmadan önce uyarır

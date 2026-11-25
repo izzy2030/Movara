@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// The connection wizard of Settings → Agent connection (SnippStudio
+// Copyright (C) 2026 Movara contributors
+// The connection wizard of Settings → Agent connection (Movara
 // SIHIRBAZ-PLAN.md): one program at a time, five numbered steps, each one job
 // with one button, what to see, and its live result. Words for someone who
 // rarely uses a computer: "command window" instead of terminal, no
@@ -77,7 +77,7 @@ export const STRINGS_SIHIRBAZ = {
   'wiz.s3.text.other': { en: 'After saving the setting, quit your program and open it again.', tr: 'Ayarı kaydettikten sonra programını kapatıp yeniden aç.' },
   'wiz.s3.copy': { en: 'Copy the start line', tr: 'Açma satırını kopyala' },
   'wiz.s3.if1': { en: 'The order matters: first {app} with access on, then the agent.', tr: 'Sıra önemli: önce {app} ve erişim, sonra ajan.' },
-  'wiz.s3.if2.claude': { en: 'In Claude Code type /mcp, pick snippstudio and press Reconnect.', tr: 'Claude Code’da /mcp yaz, snippstudio’yu seç, Reconnect’e bas.' },
+  'wiz.s3.if2.claude': { en: 'In Claude Code type /mcp, pick movara and press Reconnect.', tr: 'Claude Code’da /mcp yaz, movara’yu seç, Reconnect’e bas.' },
   'wiz.s3.if2.codexApp': { en: 'If Codex still sits by the clock, right-click it there and press Quit.', tr: 'Codex saatin yanındaki simgelerde duruyorsa sağ tıkla, Quit’e bas.' },
   'wiz.s3.if2': { en: 'Close every window of the program, not only the last one.', tr: 'Programın yalnız son penceresini değil, bütün pencerelerini kapat.' },
   'wiz.s3.if3': { en: 'If you turned access off and on, restart the agent again.', tr: 'Erişimi kapatıp açtıysan ajanı yine yeniden aç.' },

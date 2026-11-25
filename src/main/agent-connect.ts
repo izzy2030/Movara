@@ -31,7 +31,7 @@ const PROGRAM: Record<AgentId, string> = { claude: 'claude', codex: 'codex', ope
 
 /** The server's name in the parts the user merges by hand (OpenCode,
  *  Antigravity), and the variable OpenCode's part reads the key from. */
-const MANUAL_SERVER = 'snippstudio'
+const MANUAL_SERVER = 'movara'
 const TOKEN_ENV = 'SNIPP_MCP_TOKEN'
 
 export interface AgentFound {
@@ -498,7 +498,7 @@ export function killTree(pid: number | null | undefined): void {
 export function agentEnv(base: NodeJS.ProcessEnv, extra: Record<string, string>, platform: string = process.platform): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries(base)) {
-    if (v === undefined || /^(?:ELECTRON_|CHROME_|NODE_OPTIONS$|SNIPP_MCP_TOKEN$|SNIPP_AGENT_|SNIPPSTUDIO(?:_DEV)?_TOKEN$)/i.test(k)) continue
+    if (v === undefined || /^(?:ELECTRON_|CHROME_|NODE_OPTIONS$|SNIPP_MCP_TOKEN$|SNIPP_AGENT_|MOVARA(?:_DEV)?_TOKEN$|SNIPPSTUDIO(?:_DEV)?_TOKEN$)/i.test(k)) continue
     env[k] = v
   }
   const all = { ...env, ...extra }

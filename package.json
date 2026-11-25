@@ -1,18 +1,19 @@
 {
-  "name": "snipp",
+  "name": "movara",
   "version": "1.1.0",
-  "description": "A local video editor for Windows that works with the AI agent you already use: timeline, on-device subtitles, code clips, export up to 4K.",
+  "description": "An easy, local video editor for cutting clips and exporting up to 4K.",
   "private": true,
   "overrides": {
     "sharp": "0.35.4"
   },
   "type": "module",
   "main": "out/main/index.js",
-  "author": "SnippStudio contributors",
+  "author": "Movara contributors",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "icons": "node scripts/package/render-brand-icons.mjs",
     "typecheck": "tsc --noEmit",
     "start": "electron-vite preview",
     "dist": "node scripts/package/dist.mjs",

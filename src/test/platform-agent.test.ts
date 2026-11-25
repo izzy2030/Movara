@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
+// Copyright (C) 2026 Movara contributors
 // Phase 10b, steps 3 and 4 (FAZ10-PLAN.md): the places an agent is looked
 // for and the copied commands, each platform's branch run here on Windows.
 // (The embedded terminal's package and way D's system terminal went:
@@ -44,21 +44,21 @@ test('findAgents on macOS: an app started from Finder (short PATH) still finds H
 
 test('the copied agent commands outside Windows are sh lines (phase 10b.7); Windows keeps PowerShell', async () => {
   const { codexAddLine, tokenSetupLine, antigravityPrintLine } = await import('../main/agent-connect')
-  const file = "/Users/a/Library/Application Support/SnippStudio/agent.json"
+  const file = "/Users/a/Library/Application Support/Movara/agent.json"
   // Windows: as before.
   assert.match(tokenSetupLine('C:\p\agent.json', 'win32'), /^\$env:SNIPP_MCP_TOKEN = \(Get-Content -LiteralPath /)
-  assert.match(codexAddLine('http://127.0.0.1:47811/mcp', 'snippstudio-dev', 'win32'), /^\$env:NoDefaultCurrentDirectoryInExePath = '1'; codex mcp remove /)
+  assert.match(codexAddLine('http://127.0.0.1:47811/mcp', 'movara-dev', 'win32'), /^\$env:NoDefaultCurrentDirectoryInExePath = '1'; codex mcp remove /)
   assert.match(antigravityPrintLine('C:\p\agent.json', 'http://127.0.0.1:47811/mcp', 'win32'), /ConvertTo-Json/)
   // macOS and Linux: sh, the token read by sed from the settings file (never written out).
   for (const p of ['darwin', 'linux']) {
     const env = tokenSetupLine(file, p)
     assert.equal(env, `export SNIPP_MCP_TOKEN="$(sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' '${file}')"`)
-    const codex = codexAddLine('http://127.0.0.1:47811/mcp', 'snippstudio', p, '/opt/homebrew/bin/codex')
-    assert.equal(codex, `'/opt/homebrew/bin/codex' mcp remove snippstudio >/dev/null 2>&1; '/opt/homebrew/bin/codex' mcp add snippstudio --url 'http://127.0.0.1:47811/mcp' --bearer-token-env-var SNIPPSTUDIO_TOKEN`)
+    const codex = codexAddLine('http://127.0.0.1:47811/mcp', 'movara', p, '/opt/homebrew/bin/codex')
+    assert.equal(codex, `'/opt/homebrew/bin/codex' mcp remove movara >/dev/null 2>&1; '/opt/homebrew/bin/codex' mcp add movara --url 'http://127.0.0.1:47811/mcp' --bearer-token-env-var MOVARA_TOKEN`)
     assert.equal(/Set-Location|\$env:|Get-Content/.test(codex), false)
     const ag = antigravityPrintLine(file, 'http://127.0.0.1:47811/mcp', p)
     assert.match(ag, /^k="\$\(sed -n /)
-    assert.ok(ag.includes(`printf '{"mcpServers":{"snippstudio":{"serverUrl":"http://127.0.0.1:47811/mcp","headers":{"Authorization":"Bearer %s"}}}}\\n' "$k"`), ag)
+    assert.ok(ag.includes(`printf '{"mcpServers":{"movara":{"serverUrl":"http://127.0.0.1:47811/mcp","headers":{"Authorization":"Bearer %s"}}}}\\n' "$k"`), ag)
   }
   // A quote in a path is closed and reopened for sh.
   assert.ok(tokenSetupLine("/home/o'neil/agent.json", 'linux').endsWith(`'/home/o'\\''neil/agent.json')"`))

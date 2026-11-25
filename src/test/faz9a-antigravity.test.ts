@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// SnippStudio phase 9a (FAZ9-PLAN.md, step 4): Antigravity, the fourth row
+// Copyright (C) 2026 Movara contributors
+// Movara phase 9a (FAZ9-PLAN.md, step 4): Antigravity, the fourth row
 // of the agent chooser (since TERMINAL-YOK-PLAN.md: of Settings → Agent connection). Experimental and connected by hand like OpenCode: the
 // app finds its CLI (`agy`) only to say it is installed, never starts it,
 // writes nothing of Antigravity's, and hands over a PowerShell command that
@@ -60,7 +60,7 @@ test('the copied command holds no key; run in real PowerShell it prints the entr
       assert.equal(r.status, 0, `${name}: ${r.stderr}`)
       const entry = JSON.parse(r.stdout)
       // antigravity.google/docs/mcp: serverUrl + headers (httpUrl is not supported).
-      assert.deepEqual(entry, { mcpServers: { snippstudio: { serverUrl: url, headers: { Authorization: `Bearer ${key}` } } } })
+      assert.deepEqual(entry, { mcpServers: { movara: { serverUrl: url, headers: { Authorization: `Bearer ${key}` } } } })
       // (PowerShell keeps its own caches under the home's AppData.)
       assert.deepEqual(readdirSync(home).filter((n) => n !== 'AppData'), [], 'nothing of Antigravity in the home (no .gemini)')
       assert.ok(!existsSync(path.join(root, '.agents')), 'nor a workspace config')

@@ -1,16 +1,15 @@
-# SnippStudio
+# Movara
 
 [Türkçe](README.tr.md)
 
-A video editor for Windows that runs entirely on your own computer, made to
-work with an AI agent you already use. You put your footage on the timeline,
-say what you want, the agent does it as a draft, and you watch only what
-changed before you accept it.
+An easy-to-use video editor for Windows that runs entirely on your computer.
+Drop footage on the timeline, cut and arrange clips, then export locally. If
+you use an AI agent, it can suggest edits as a draft for you to review.
 
 No account, no cloud, no telemetry. Editing, subtitles, effects and export all
 happen locally; the app itself never goes online.
 
-Windows · GPL-3.0-or-later · *SnippStudio is a working title.*
+Windows · GPL-3.0-or-later · Local, easy-to-use video editing.
 
 ![The editor with media on the timeline](docs/images/editor.png)
 
@@ -48,24 +47,24 @@ The full user guide is in [`docs/guide.md`](docs/guide.md)
 
 ## Working with an agent
 
-Turn on **Agent access** in the top bar. SnippStudio runs a
+Turn on **Agent access** in the top bar. Movara runs a
 small MCP server on `127.0.0.1` only, with a token; the agent gets a handful of
 tools (`project`, `transcript`, `frames`, `changes`, `analyze`, `edit`,
 `notes`, `job`, `code_clip`). Its edits gather in one draft you can preview,
 accept in part or reject; "back to before the agent" is one undo step.
 Claude Code (or Codex) is added once in **Settings → Agent connection**, which
 copies the command; from then on every Claude Code chat has the tools while
-SnippStudio is open. The agent works from its own chat: SnippStudio has no
+Movara is open. The agent works from its own chat: Movara has no
 terminal of its own and never starts an agent.
 
 | Agent | State |
 |---|---|
 | Claude Code | tested |
 | Codex | experimental, unverified |
-| OpenCode | experimental, unverified (you start it with the settings SnippStudio gives you) |
+| OpenCode | experimental, unverified (you start it with the settings Movara gives you) |
 | Antigravity | experimental, never tried with a real install |
 
-The agent is your own program with your own account: SnippStudio never reads,
+The agent is your own program with your own account: Movara never reads,
 keeps or types its keys, and makes no AI calls of its own. It does not tell the
 agent how to draw an animation either; it plays whatever page the agent
 writes. What goes to the agent and what does not:
@@ -73,7 +72,7 @@ writes. What goes to the agent and what does not:
 
 ## Install
 
-Download the installer (`SnippStudio Setup <version>.exe`) or the zipped
+Download the installer (`Movara Setup <version>.exe`) or the zipped
 folder from the Releases page and check it against `SHA256SUMS.txt`.
 
 - **The installer is not code-signed**, so Windows SmartScreen warns before

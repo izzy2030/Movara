@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// The agent connection's pure parts (main/agent-connect.ts; SnippStudio
+// Copyright (C) 2026 Movara contributors
+// The agent connection's pure parts (main/agent-connect.ts; Movara
 // phase 4B.1, then TERMINAL-YOK-PLAN.md: the embedded session, its
 // launch, way D's line, the project's line and recipes went): finding the
 // agent program, a read-only question to it through an npm shim, OpenCode's
@@ -34,9 +34,9 @@ test('a question to a Codex npm shim reaches it with its arguments as they are, 
     const shim = path.join(dir, 'codex.cmd')
     writeFileSync(shim, ['@echo off', '"%SNIPP_TEST_NODE%" "%~dp0read-args.cjs" %*', ''].join(String.fromCharCode(13, 10)))
     writeFileSync(path.join(dir, 'read-args.cjs'), 'console.log(JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }))')
-    const r = await agentQuery({ id: 'codex', path: shim }, ['mcp', 'get', 'snippstudio-dev', '--json'], dir, null, 10_000)
+    const r = await agentQuery({ id: 'codex', path: shim }, ['mcp', 'get', 'movara-dev', '--json'], dir, null, 10_000)
     assert.equal(r?.code, 0, r?.output ?? 'no answer')
-    assert.deepEqual(JSON.parse(r!.output), { args: ['mcp', 'get', 'snippstudio-dev', '--json'], cwd: dir })
+    assert.deepEqual(JSON.parse(r!.output), { args: ['mcp', 'get', 'movara-dev', '--json'], cwd: dir })
   } finally {
     if (before === undefined) delete process.env.SNIPP_TEST_NODE
     else process.env.SNIPP_TEST_NODE = before
@@ -49,11 +49,11 @@ test('a question to a Codex npm shim reaches it with its arguments as they are, 
 test('OpenCode\'s part is a JSON fragment that names the key\'s variable, never the key', () => {
   const url = 'http://127.0.0.1:47811/mcp'
   assert.deepEqual(JSON.parse(openCodeConfig(url)), {
-    mcp: { servers: { snippstudio: { type: 'remote', url, oauth: false, headers: { Authorization: 'Bearer {env:SNIPP_MCP_TOKEN}' } } } }
+    mcp: { servers: { movara: { type: 'remote', url, oauth: false, headers: { Authorization: 'Bearer {env:SNIPP_MCP_TOKEN}' } } } }
   })
 })
 
 test('a question to an agent program gets neither Electron\'s own environment nor a key', () => {
-  const env = agentEnv({ PATH: 'p', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', HOME: 'h', SNIPPSTUDIO_DEV_TOKEN: 'k', SNIPPSTUDIO_TOKEN: 'k', SNIPP_MCP_TOKEN: 'k' }, {}, 'linux')
+  const env = agentEnv({ PATH: 'p', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', HOME: 'h', MOVARA_DEV_TOKEN: 'k', MOVARA_TOKEN: 'k', SNIPP_MCP_TOKEN: 'k' }, {}, 'linux')
   assert.deepEqual(env, { PATH: 'p', HOME: 'h' })
 })

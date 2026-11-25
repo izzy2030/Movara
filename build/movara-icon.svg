@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Movara icon</title>
+  <g id="clip-panels" fill="#B6F067" fill-rule="evenodd">
+    <path id="left-clip" d="M37 84h41q8 0 13 6l22 25q4 5 4 12v5q0 7-4 12l-22 25q-5 6-13 6H37q-13 0-13-13V97q0-13 13-13Zm14 34a3 3 0 0 0-3 3v16a3 3 0 0 0 6 0v-16a3 3 0 0 0-3-3Zm20 0a3 3 0 0 0-3 3v16a3 3 0 0 0 6 0v-16a3 3 0 0 0-3-3Z"/>
+    <path id="right-clip" transform="translate(256 0) scale(-1 1)" d="M37 84h41q8 0 13 6l22 25q4 5 4 12v5q0 7-4 12l-22 25q-5 6-13 6H37q-13 0-13-13V97q0-13 13-13Zm14 34a3 3 0 0 0-3 3v16a3 3 0 0 0 6 0v-16a3 3 0 0 0-3-3Zm20 0a3 3 0 0 0-3 3v16a3 3 0 0 0 6 0v-16a3 3 0 0 0-3-3Z"/>
+  </g>
+  <g id="playhead" fill="#CCD1D6">
+    <rect x="125" y="61" width="6" height="145" rx="3"/>
+    <circle cx="128" cy="59" r="9"/>
+  </g>
+</svg>

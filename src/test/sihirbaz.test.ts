@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// The connection wizard (SnippStudio SIHIRBAZ-PLAN.md): its rules (the four
+// Copyright (C) 2026 Movara contributors
+// The connection wizard (Movara SIHIRBAZ-PLAN.md): its rules (the four
 // check rows and the five steps) in the four broken states and the good one;
 // what the main process tells it (the sessions heard, the requests refused);
 // Codex's key compared inside PowerShell (only a word comes out); the lines
@@ -181,11 +181,11 @@ test('the server tells the host of a wrong key (401) and of a session it does no
 
 test('Codex\'s key: compared inside PowerShell, one word out, no value on the command line', () => {
   const file = 'C:\\Users\\o\'n\\AppData\\Roaming\\Snipp Dev\\agent.json'
-  const args = codexEnvQueryArgs('snippstudio-dev', file)
+  const args = codexEnvQueryArgs('movara-dev', file)
   assert.deepEqual(args.slice(0, 3), ['-NoProfile', '-NonInteractive', '-Command'])
-  assert.match(args[3], /GetEnvironmentVariable\('SNIPPSTUDIO_DEV_TOKEN', 'User'\)/)
+  assert.match(args[3], /GetEnvironmentVariable\('MOVARA_DEV_TOKEN', 'User'\)/)
   assert.ok(args[3].includes("'C:\\Users\\o''n\\AppData\\Roaming\\Snipp Dev\\agent.json'"), 'the file, quoted for PowerShell')
-  assert.match(codexEnvQueryArgs('snippstudio', file, 'Process')[3], /'Process'\)/)
+  assert.match(codexEnvQueryArgs('movara', file, 'Process')[3], /'Process'\)/)
   assert.equal(codexEnvVerdict('Same\r\n'), 'same')
   assert.equal(codexEnvVerdict('Different'), 'different')
   assert.equal(codexEnvVerdict('Missing'), 'missing')
@@ -201,8 +201,8 @@ test('the comparison, run by PowerShell: same, different, missing', { skip: proc
     writeFileSync(file, JSON.stringify({ enabled: true, token }))
     const run = (value: string | undefined): string => {
       const env: Record<string, string> = { SystemRoot: process.env.SystemRoot ?? 'C:\\Windows', PATH: process.env.PATH ?? '' }
-      if (value !== undefined) env.SNIPPSTUDIO_DEV_TOKEN = value
-      return execFileSync('powershell.exe', codexEnvQueryArgs('snippstudio-dev', file, 'Process'), { env, encoding: 'utf8', windowsHide: true, timeout: 60_000 }).trim()
+      if (value !== undefined) env.MOVARA_DEV_TOKEN = value
+      return execFileSync('powershell.exe', codexEnvQueryArgs('movara-dev', file, 'Process'), { env, encoding: 'utf8', windowsHide: true, timeout: 60_000 }).trim()
     }
     assert.equal(run(token), 'Same')
     assert.equal(run(token.toLowerCase()), 'Different', 'case counts')
@@ -216,10 +216,10 @@ test('the comparison, run by PowerShell: same, different, missing', { skip: proc
 test('the lines the steps copy: Codex\'s one line, the start lines', () => {
   const file = 'C:\\p\\agent.json'
   const url = 'http://127.0.0.1:47811/mcp'
-  const win = codexRegisterLine(file, url, 'snippstudio-dev', 'win32', 'C:\\npm\\codex.cmd')
-  assert.ok(win.startsWith("[Environment]::SetEnvironmentVariable('SNIPPSTUDIO_DEV_TOKEN', (Get-Content -LiteralPath 'C:\\p\\agent.json' -Raw | ConvertFrom-Json).token, 'User'); "), win)
-  assert.ok(win.endsWith("& 'C:\\npm\\codex.cmd' mcp add snippstudio-dev --url 'http://127.0.0.1:47811/mcp' --bearer-token-env-var SNIPPSTUDIO_DEV_TOKEN"), win)
-  assert.equal(codexRegisterLine('/h/agent.json', url, 'snippstudio', 'linux'), "codex mcp remove snippstudio >/dev/null 2>&1; codex mcp add snippstudio --url 'http://127.0.0.1:47811/mcp' --bearer-token-env-var SNIPPSTUDIO_TOKEN")
+  const win = codexRegisterLine(file, url, 'movara-dev', 'win32', 'C:\\npm\\codex.cmd')
+  assert.ok(win.startsWith("[Environment]::SetEnvironmentVariable('MOVARA_DEV_TOKEN', (Get-Content -LiteralPath 'C:\\p\\agent.json' -Raw | ConvertFrom-Json).token, 'User'); "), win)
+  assert.ok(win.endsWith("& 'C:\\npm\\codex.cmd' mcp add movara-dev --url 'http://127.0.0.1:47811/mcp' --bearer-token-env-var MOVARA_DEV_TOKEN"), win)
+  assert.equal(codexRegisterLine('/h/agent.json', url, 'movara', 'linux'), "codex mcp remove movara >/dev/null 2>&1; codex mcp add movara --url 'http://127.0.0.1:47811/mcp' --bearer-token-env-var MOVARA_TOKEN")
   assert.equal(startLine('$env:X = 1', 'opencode', 'win32', 'C:\\npm\\opencode.cmd'), "$env:NoDefaultCurrentDirectoryInExePath = '1'; $env:X = 1; & 'C:\\npm\\opencode.cmd'")
   assert.equal(startLine('export X=1', 'codex', 'darwin'), 'export X=1; codex')
   assert.throws(() => startLine('x', 'rm -rf', 'linux'), RangeError)

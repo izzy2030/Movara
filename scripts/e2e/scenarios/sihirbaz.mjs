@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
-// The connection wizard (SnippStudio SIHIRBAZ-PLAN.md), with real clicks: the
+// Copyright (C) 2026 Movara contributors
+// The connection wizard (Movara SIHIRBAZ-PLAN.md), with real clicks: the
 // four broken states each make step 4 put a cross on the right row with the
 // right way out, and the screen moves on live (a refused key, an agent window
 // older than the server, an agent that connects) without pressing anything.
@@ -36,7 +36,7 @@ export async function run({ relaunch, lib }) {
     const app = await relaunch({ agent: false, agentSearchPath: [bin, systemOnlyPath()].join(delimiter) })
     const c = app.cdp
     const url = `http://127.0.0.1:${app.agentPort}/mcp`
-    const variable = 'SNIPPSTUDIO_DEV_TOKEN'
+    const variable = 'MOVARA_DEV_TOKEN'
     const row = (id) => c.attr(`settings.agent.row.${id}`, 'data-say')
     const waitRow = (id, say) => c.waitFor(`${id}: ${say}`, async () => (await row(id)) === say, 40_000)
     // Step 4's button, pressed the way a person does: once it is on. The
@@ -93,7 +93,7 @@ export async function run({ relaunch, lib }) {
     await c.waitFor('codex found', async () => (await c.attr('settings.agent.found', 'data-state')) === 'found')
 
     // Everything right but the agent: access on, Codex registered, its key kept.
-    const registered = JSON.stringify({ name: 'snippstudio-dev', enabled: true, transport: { type: 'streamable_http', url, bearer_token_env_var: variable } })
+    const registered = JSON.stringify({ name: 'movara-dev', enabled: true, transport: { type: 'streamable_http', url, bearer_token_env_var: variable } })
     await c.click('settings.agent.access')
     await c.waitFor('access on', async () => (await c.attr('settings.agent.access', 'data-state')) === 'on')
     const token = JSON.parse(readFileSync(join(app.profile, 'agent.json'), 'utf8')).token

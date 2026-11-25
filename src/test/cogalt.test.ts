@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 SnippStudio contributors
+// Copyright (C) 2026 Movara contributors
 // cogalt (23 Nov 2026): an agent asked to copy a clip could not. clip.duplicate
 // copies clips (with their linked partner); clip.add / clip.append take a
 // clip id or a file name where a media id is asked; an id that names nothing
@@ -94,10 +94,10 @@ test('the Codex app\'s own codex.exe (%LOCALAPPDATA%\OpenAI\Codex\bin\<folder>) 
   assert.equal(findAgents({ PATH: w('C:', 'tools'), LOCALAPPDATA: local }, (p) => p === onPath || p === exe, 'win32', undefined, listDir)[0].path, onPath)
   assert.deepEqual(findAgents({ PATH: '', LOCALAPPDATA: local }, () => false, 'win32', undefined, listDir), [])
   // The lines the wizard copies: the full path, quoted for PowerShell.
-  const line = codexAddLine('http://127.0.0.1:47811/mcp', 'snippstudio', 'win32', exe)
-  assert.ok(line.includes(`& '${exe}' mcp add snippstudio`), line)
+  const line = codexAddLine('http://127.0.0.1:47811/mcp', 'movara', 'win32', exe)
+  assert.ok(line.includes(`& '${exe}' mcp add movara`), line)
   assert.ok(!/(^|; )codex mcp/.test(line))
-  assert.ok(codexRegisterLine('C:\p\agent.json', 'http://127.0.0.1:47811/mcp', 'snippstudio', 'win32', exe).includes(`& '${exe}'`))
+  assert.ok(codexRegisterLine('C:\p\agent.json', 'http://127.0.0.1:47811/mcp', 'movara', 'win32', exe).includes(`& '${exe}'`))
 })
 
 test('a copy is a new clip in the draft\'s words and marks (not taken for a piece of its original)', async () => {

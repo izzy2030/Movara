@@ -88,7 +88,7 @@ test('Linux: AppImage + deb, the desktop entry, the MIME type, the lower-case pr
   const c = config()
   const targets: Target[] = c.linux.target
   assert.deepEqual(targets.map((t) => t.target).sort(), ['AppImage', 'deb'])
-  assert.equal(c.linux.executableName, 'snippstudio')
+  assert.equal(c.linux.executableName, 'movara')
   assert.equal(c.linux.category, 'AudioVideo')
   assert.equal(c.linux.desktop.entry.StartupWMClass, c.productName)
   assert.match(c.linux.maintainer, /<[^@\s]+@[^>\s]+>$/, 'a deb needs a maintainer address')
@@ -134,8 +134,8 @@ test('the scripts: dist:mac and dist:linux; the package check knows each platfor
   assert.match(pkg.scripts['dist:linux'], /--platform=linux/)
   assert.match(pkg.scripts.dist, /dist\.mjs$/, 'npm run dist as before')
   const l = evalModule('scripts/package/check.mjs', `['C:/r/win-unpacked', '/r/mac-arm64', '/r/mac', '/r/linux-unpacked/'].map((d) => { const x = m.packageLayout(d); return [m.layoutPlatform(d), x.res.replace(/\\\\/g, '/'), x.exe.replace(/\\\\/g, '/')] })`) as string[][]
-  assert.deepEqual(l[0], ['win32', 'C:/r/win-unpacked/resources', 'C:/r/win-unpacked/SnippStudio.exe'])
-  assert.deepEqual(l[1], ['darwin', '/r/mac-arm64/SnippStudio.app/Contents/Resources', '/r/mac-arm64/SnippStudio.app/Contents/MacOS/SnippStudio'])
+  assert.deepEqual(l[0], ['win32', 'C:/r/win-unpacked/resources', 'C:/r/win-unpacked/Movara.exe'])
+  assert.deepEqual(l[1], ['darwin', '/r/mac-arm64/Movara.app/Contents/Resources', '/r/mac-arm64/Movara.app/Contents/MacOS/Movara'])
   assert.equal(l[2][0], 'darwin')
-  assert.deepEqual(l[3], ['linux', '/r/linux-unpacked/resources', '/r/linux-unpacked/snippstudio'])
+  assert.deepEqual(l[3], ['linux', '/r/linux-unpacked/resources', '/r/linux-unpacked/movara'])
 })

@@ -1,8 +1,8 @@
-# SnippStudio kullanım kılavuzu
+# Movara kullanım kılavuzu
 
 [English](guide.md) · [Ajanla çalışmak](ajanlar.md)
 
-SnippStudio, Windows için bir video düzenleyicisidir; zaten kullandığın bir yapay zekâ ajanının projende çalışmasına da izin verir. Her şey bilgisayarında çalışır: medyan hiçbir yere yüklenmez, uygulamanın kendisi internete çıkmaz.
+Movara, Windows için kullanımı kolay bir video düzenleyicisidir. Görüntüleri çizelgeye bırak, klipleri kesip sırala ve yerel olarak dışa aktar. Yapay zekâ ajanı kullanıyorsan, inceleyebileceğin bir taslak olarak düzenleme önerebilir. Medyan bilgisayarında kalır; uygulamanın kendisi internete çıkmaz.
 
 Arayüz varsayılan olarak İngilizcedir. **File → Language → Türkçe** (Türkçede **Dosya → Dil**) arayüzü Türkçeye çevirir; seçim saklanır.
 
@@ -15,7 +15,7 @@ Kendi görüntün olmadan her şeyi denemek için **Dosya → Yardım → Örnek
 1. **Medyanı getir.** Medya panelinde (solda) **İçe aktar**'a bas ya da dosyaları ve bütün klasörleri pencereye bırak. Video, resim ve ses kabul edilir. Bırakılan bir klasör, açabileceğin tek bir öğe olarak durur.
 2. **Çizelge.** Bir dosyadaki **+** onu çizelgenin sonuna ekler; ya da istediğin yere sürükle. **S** oynatma çizgisinde böler, klibin kenarını sürüklemek kırpar, klibi sürüklemek taşır. **Ctrl+Z** geri alır.
 3. **Önizleme** çizelgeyi dışa aktarılacağı gibi oynatır. **Boşluk** oynatır ve durdurur.
-4. **Ajan erişimi** (üst çubuktaki anahtar) zaten kullandığın bir yapay zekâ ajanının projede çalışmasını sağlar. Ajanı bir kez **Ayarlar → Ajan bağlantısı**'nda ekle (üst çubuktaki dişli): Claude Code için komutu bir kez kendi terminalinde çalıştır; sonra her Claude Code sohbeti, SnippStudio açık ve erişim açıkken araçları görür (bkz. [Ajanla çalışmak](ajanlar.md)). Ajana iş, onun kendi sohbetinden verilir ya da buradan gönderilir: Inspector'ın altındaki **komut kutusu**na yazıp **Gönder**, Notlar'da **Ajana gönder**; ajan `wait` ile beklerken gönderdiğin anda sohbetine gelir. Kutu programın kendi hazır işlerini (sessizlikleri kes, altyazı, ses eşitleme…) burada yapar.
+4. **Ajan erişimi** (üst çubuktaki anahtar) zaten kullandığın bir yapay zekâ ajanının projede çalışmasını sağlar. Ajanı bir kez **Ayarlar → Ajan bağlantısı**'nda ekle (üst çubuktaki dişli): Claude Code için komutu bir kez kendi terminalinde çalıştır; sonra her Claude Code sohbeti, Movara açık ve erişim açıkken araçları görür (bkz. [Ajanla çalışmak](ajanlar.md)). Ajana iş, onun kendi sohbetinden verilir ya da buradan gönderilir: Inspector'ın altındaki **komut kutusu**na yazıp **Gönder**, Notlar'da **Ajana gönder**; ajan `wait` ile beklerken gönderdiğin anda sohbetine gelir. Kutu programın kendi hazır işlerini (sessizlikleri kes, altyazı, ses eşitleme…) burada yapar.
 5. **Dışa aktar** (sağ üstte) videoyu yazar.
 
 ## Çalışma akışı

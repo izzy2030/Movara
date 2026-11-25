@@ -21,6 +21,7 @@ import { BareButton } from '../ui/Button'
 import { LANGS } from '../ui/strings'
 import { projectNameShown } from '../ui/format'
 import './topbar.css'
+import movaraIcon from '../../../../build/movara-icon.svg'
 
 const ASPECT_ICON: Record<AspectId, IconName> = { '16:9': 'rectangle-horizontal', '9:16': 'rectangle-vertical', '1:1': 'square' }
 
@@ -297,7 +298,7 @@ export function TopBar({
   return (
     <div className="topbar" role="banner">
       <Tooltip content={t('top.build', { stamp: __BUILD_STAMP__ })}>
-        <span className="logo">{t('top.logo')}</span>
+        <span className="logo"><img className="logo-mark" src={movaraIcon} alt="" aria-hidden="true" />{t('top.logo')}</span>
       </Tooltip>
       <MenuTrigger testid="topbar.file" icon="menu" size="sm" label={t('top.file')} hint={t('top.file.hint')} items={fileItems} className="tb-file" />
       <CanvasButton />

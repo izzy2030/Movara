@@ -258,6 +258,7 @@ function createWindow(initialProjectPath: string | null = null): BrowserWindow {
     minHeight: 700,
     backgroundColor: '#101014',
     title: windowTitleFor(CHANNEL, BRANCH),
+    ...(process.platform === 'win32' && !app.isPackaged ? { icon: path.join(app.getAppPath(), 'build/icon.ico') } : {}),
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.js'),
       sandbox: true,

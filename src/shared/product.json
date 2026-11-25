@@ -1,8 +1,8 @@
 {
-  "name": "SnippStudio",
-  "appId": "com.snippstudio.app",
+  "name": "Movara",
+  "appId": "com.movara.editor",
   "agentId": "snipp",
   "projectExt": "snipp",
-  "inheritFrom": ["Snipp Dev", "Snipp"],
-  "legacyProfiles": ["AutoCut Studio", "autocut-studio"]
+  "inheritFrom": ["SnippStudio Dev", "SnippStudio", "Snipp Dev", "Snipp"],
+  "legacyProfiles": ["SnippStudio Dev", "SnippStudio", "AutoCut Studio", "autocut-studio"]
 }

@@ -31,7 +31,7 @@ const macIdentity = (env) => (env.CSC_LINK || env.CSC_NAME ? undefined : '-')
 module.exports = {
   appId: product.appId,
   productName: product.name,
-  copyright: `Copyright (C) 2026 ${product.name} contributors`,
+  copyright: 'Copyright (C) 2026 SnippStudio contributors',
   directories: { output: 'release' },
   // The app carries no native module (TERMINAL-YOK-PLAN.md: the embedded
   // terminal and its native part went); nothing to rebuild.
@@ -109,11 +109,11 @@ module.exports = {
       { target: 'AppImage', arch: ['x64'] },
       { target: 'deb', arch: ['x64'] }
     ],
-    executableName: 'snippstudio',
+    executableName: 'movara',
     category: 'AudioVideo',
-    synopsis: 'A local video editor that works with the AI agent you already use',
-    description: 'Timeline, on-device subtitles, code clips and export up to 4K, with an agent server for the AI agent you already use.',
-    maintainer: `${product.name} contributors <snipp@users.noreply.github.com>`,
+    synopsis: 'An easy local video editor for cutting clips',
+    description: 'Easy clip cutting, on-device subtitles, and local exports up to 4K.',
+    maintainer: `${product.name} contributors <noreply@${product.name.toLowerCase().replace(/[^a-z0-9-]/g, '')}.invalid>`,
     vendor: `${product.name} contributors`,
     desktop: {
       entry: {
