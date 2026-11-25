@@ -72,8 +72,9 @@
 .dock-empty { display: block; padding: var(--space-3) var(--space-2); }
 
 /* ---- The media bin (components/MediaBin.tsx) ------------------------------------------- */
-.bin { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--bg-panel); }
+.bin { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--bg-panel); }
 .dock-page .bin { flex: 1; }
+.bin-marquee { position: absolute; z-index: var(--z-tooltip); pointer-events: none; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .bin .bin-head { display: flex; align-items: center; gap: 2px; padding: var(--space-2); }
 .bin .bin-head .bin-title { flex: 1; font-size: var(--fs-13); font-weight: var(--fw-semibold); }
 .dock-page .bin-head .bin-title { display: none; }

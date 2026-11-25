@@ -6,6 +6,7 @@
 import { setProxyMode } from '../../media/sources'
 import { setScrubAdaptive } from '../../playback/scrub'
 import { projectDuration } from '../../types'
+import { clampZoom } from '../../timeline/view-math'
 import type { EditorState } from '../editor-state'
 import { langOf, setLang } from '../../ui/strings'
 import { localizeMessage } from '../../ui/errors'
@@ -198,9 +199,8 @@ export function viewActions(set: SetState, get: GetState, mutate: Mutate): ViewA
         ...(selectedCaptionIds.length > 0 ? { templateSel: null } : {})
       })),
     requestCaptionEdit: (captionEditRequest) => set({ captionEditRequest }),
-    // Floor of 1 px/s, not 8: at 8 an 8-minute video is ~3800 px wide, so it
-    // could never be zoomed out far enough to see in one screen.
-    setPxPerSec: (pxPerSec) => set({ pxPerSec: Math.min(600, Math.max(1, pxPerSec)) }),
+    // Keep the store on the same zoom range as the timeline controls.
+    setPxPerSec: (pxPerSec) => set({ pxPerSec: clampZoom(pxPerSec) }),
     setTimelineMagnet: (timelineMagnet) => set({ timelineMagnet }),
     setSingleVideoTrack: (singleVideoTrack) => {
       try { localStorage.setItem('autocut-single-video-track', singleVideoTrack ? 'on' : 'off') } catch { /* session-only preference */ }

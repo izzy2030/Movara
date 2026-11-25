@@ -54,8 +54,8 @@ export function trackScaleOf(saved: string | null | undefined): TrackScale {
 
 // ---- zoom -------------------------------------------------------------------------
 /** Pixels per second: the same ends for the wheel, the slider, the number
- *  field and the shortcuts (the slider used to stop at 400, the wheel at 600). */
-export const ZOOM_MIN = 1
+ *  field and the shortcuts. 0.1 lets multi-hour films fit in a single view. */
+export const ZOOM_MIN = 0.1
 export const ZOOM_MAX = 600
 export const clampZoom = (px: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, px))
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SnippStudio contributors
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from './EmptyState'
 import { codeFilms } from '../media/codefilm'
 import { CodeFilmBadges } from './CodeFilmBadges'
@@ -234,6 +234,17 @@ export function MediaBin({ onImport }: { onImport: () => void }): JSX.Element {
   const proxiesEnabled = useStore((s) => s.proxiesEnabled)
   const setProxiesEnabled = useStore((s) => s.setProxiesEnabled)
   const [selected, setSelected] = useState<string[]>([])
+  const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const binRef = useRef<HTMLDivElement>(null)
+  const marqueeDrag = useRef<{
+    pointerId: number
+    list: HTMLElement
+    startX: number
+    startY: number
+    additive: boolean
+    selectedAtStart: string[]
+    moved: boolean
+  } | null>(null)
   // The picked files are what a request to the agent can be about (phase
   // 4B.2: the command box's file tag); removing that tag lets go of them.
   const mediaCleared = useSession((s) => s.mediaCleared)
@@ -336,6 +347,7 @@ export function MediaBin({ onImport }: { onImport: () => void }): JSX.Element {
       className={`bin-item${a.missing ? ' missing' : ''}${selected.includes(a.id) ? ' selected' : ''}`}
       draggable={!a.missing}
       data-testid={`media.item.${a.id}`}
+      data-asset-id={a.id}
       onClick={(e) => toggleSelect(a.id, e)}
       onDragStart={(e) => {
         // Dragging a selected item carries the whole selection.
@@ -493,7 +505,68 @@ export function MediaBin({ onImport }: { onImport: () => void }): JSX.Element {
   )
 
   return (
-    <div className="bin">
+    <div
+      className="bin"
+      ref={binRef}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        const target = e.target as HTMLElement
+        const list = target.closest('.bin-list') as HTMLElement | null
+        // Starting on an item keeps its native drag behavior. Whitespace in
+        // the list starts a selection box (in either list or grid mode).
+        if (!list || target.closest('.bin-item, button, input, select, [role="button"]')) return
+        const rect = list.getBoundingClientRect()
+        const left = rect.left + list.clientLeft
+        const top = rect.top + list.clientTop
+        if (e.clientX < left || e.clientX >= left + list.clientWidth || e.clientY < top || e.clientY >= top + list.clientHeight) return
+        e.preventDefault()
+        marqueeDrag.current = {
+          pointerId: e.pointerId,
+          list,
+          startX: e.clientX,
+          startY: e.clientY,
+          additive: e.ctrlKey || e.metaKey,
+          selectedAtStart: selected,
+          moved: false
+        }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const drag = marqueeDrag.current
+        if (!drag || drag.pointerId !== e.pointerId) return
+        const rect = drag.list.getBoundingClientRect()
+        const minX = rect.left + drag.list.clientLeft
+        const minY = rect.top + drag.list.clientTop
+        const maxX = minX + drag.list.clientWidth
+        const maxY = minY + drag.list.clientHeight
+        const x = Math.max(minX, Math.min(maxX, e.clientX))
+        const y = Math.max(minY, Math.min(maxY, e.clientY))
+        if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 4) return
+        drag.moved = true
+        const left = Math.min(drag.startX, x)
+        const right = Math.max(drag.startX, x)
+        const top = Math.min(drag.startY, y)
+        const bottom = Math.max(drag.startY, y)
+        const hits = [...(binRef.current?.querySelectorAll<HTMLElement>('.bin-item[data-asset-id]') ?? [])]
+          .filter((item) => {
+            const box = item.getBoundingClientRect()
+            return box.right >= left && box.left <= right && box.bottom >= top && box.top <= bottom
+          })
+          .map((item) => item.dataset.assetId!)
+        setSelected(drag.additive ? [...new Set([...drag.selectedAtStart, ...hits])] : hits)
+        const binRect = binRef.current?.getBoundingClientRect()
+        if (binRect) setMarquee({ left: left - binRect.left, top: top - binRect.top, width: right - left, height: bottom - top })
+      }}
+      onPointerUp={(e) => {
+        if (marqueeDrag.current?.pointerId !== e.pointerId) return
+        marqueeDrag.current = null
+        setMarquee(null)
+      }}
+      onPointerCancel={() => {
+        marqueeDrag.current = null
+        setMarquee(null)
+      }}
+    >
       <div className="bin-head">
         <strong className="bin-title">{t('bin.title')}</strong>
         <ColorAssetButton />
@@ -597,6 +670,7 @@ export function MediaBin({ onImport }: { onImport: () => void }): JSX.Element {
           {looseSorted.map(renderItem)}
         </div>
       )}
+      {marquee && <div className="bin-marquee" style={marquee} aria-hidden="true" />}
     </div>
   )
 }

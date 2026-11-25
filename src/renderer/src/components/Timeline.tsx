@@ -639,6 +639,15 @@ export function Timeline(): JSX.Element {
             return
           const el = scrollRef.current!
           const rect = el.getBoundingClientRect()
+          // Native scrollbar presses are delivered to the scroll container on
+          // some platforms. They navigate the view; treating them as an empty
+          // timeline press would clear the clip selection before the user can
+          // drag the bar to inspect its boundaries.
+          if (target === e.currentTarget) {
+            const scrollbarLeft = rect.left + el.clientLeft + el.clientWidth
+            const scrollbarTop = rect.top + el.clientTop + el.clientHeight
+            if (e.clientX >= scrollbarLeft || e.clientY >= scrollbarTop) return
+          }
           // Left of the header column's right edge is the panel, not a time —
           // one screen-space test covers every part of it (track headers, the
           // add-track strips, the filler under the last row).
