@@ -41,6 +41,7 @@
 /* (Room for "12,00 sn": the Turkish unit is a letter longer, and the block's
    72 px cut its last letter.) */
 .xw-range .ui-input.ui-number { width: 88px; }
+.xw .ui-input.ui-number.export-bitrate { width: 108px; }
 .xw-hint { margin: 0; color: var(--text-2); font-size: var(--fs-12); }
 .xw-hint.is-warn { color: var(--warn); }
 

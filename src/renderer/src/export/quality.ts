@@ -5,7 +5,7 @@
 // films' default, and the 1440p size. Pure: no DOM, so the tests can read it.
 
 /** The editor's quality choices: bits per pixel per frame. */
-export const QUALITY_STANDARD = 0.08
+export const QUALITY_STANDARD = 0.04
 export const QUALITY_HIGH_FACTOR = 0.12
 export const QUALITY_MAXIMUM = 0.2
 /** The films' default: about 35 Mbps for
@@ -21,6 +21,9 @@ export const AUDIO_BITRATE = 192_000
 export const AAC_STEPS = [320_000, 256_000, 192_000, 160_000, 128_000]
 
 const MIN_VIDEO = 4_000_000
+/** Standard is the explicit smaller-file choice; let HD outputs use their
+ *  natural rate rather than imposing a 2 Mbps floor that erased 720p savings. */
+const MIN_STANDARD_VIDEO = 1_000_000
 /** At most 60 Mbps for the editor's choices; a film at its default keeps
  *  its scaling further (a 1440p60 film is about 62 Mbps). */
 const MAX_VIDEO = 60_000_000
@@ -48,8 +51,9 @@ export function bitrateFloor(w: number, h: number, fps: number): number {
  *  Standard ("smaller file") as before. */
 export function videoBitrateOf(w: number, h: number, fps: number, factor: number): number {
   const floor = factor >= QUALITY_HIGH_FACTOR - 1e-9 ? bitrateFloor(w, h, fps) : 0
+  const min = factor < QUALITY_HIGH_FACTOR - 1e-9 ? MIN_STANDARD_VIDEO : MIN_VIDEO
   const cap = Math.max(floor, factor >= FILM_BITRATE_FACTOR - 1e-9 ? MAX_FILM_VIDEO : MAX_VIDEO)
-  return Math.min(cap, Math.max(MIN_VIDEO, floor, Math.round(w * h * fps * factor)))
+  return Math.min(cap, Math.max(min, floor, Math.round(w * h * fps * factor)))
 }
 
 /** The quality's name for a factor (the export's summary). */
@@ -76,9 +80,9 @@ export function scaleForLines(baseW: number, baseH: number, lines: number): numb
 export const outSize = (baseW: number, baseH: number, scale: number): [number, number] => [Math.round((baseW * scale) / 2) * 2, Math.round((baseH * scale) / 2) * 2]
 
 /**
- * The export window's resolutions for a frame: half (fast), the project's
- * own, 1440p and 4K, each by its short side, so the names hold for any
- * project. They were fixed scales (× 4/3 "1440p", × 2 "4K upscale"): a 4K
+ * The export window's resolutions for a frame: 720p, half (fast), the
+ * project's own, 1440p and 4K, each by its short side, so the names hold for
+ * any project. They were fixed scales (× 4/3 "1440p", × 2 "4K upscale"): a 4K
  * project was offered 5120 × 2880 as "1440p" and 7680 × 4320 as "4K"
  * (round 12b). A size that is the project's own is offered once.
  */
@@ -91,6 +95,7 @@ export function resolutionChoices(baseW: number, baseH: number): { scale: number
     out.push({ scale, w, h, label: `${w} × ${h} (${label})`, ...(title ? { title } : {}) })
   }
   add(1, 'project')
+  add(scaleForLines(baseW, baseH, 720), '720p')
   add(0.5, 'fast')
   add(scaleForLines(baseW, baseH, 1440), short > 1440 ? '1440p, smaller' : '1440p', 'YouTube gives 1440p uploads a better codec, even for viewers at 1080p; it takes longer to render')
   add(scaleForLines(baseW, baseH, 2160), short < 2160 ? '4K upscale' : '4K')
@@ -144,12 +149,13 @@ export const CUSTOM_MBPS_MAX = 300
 /**
  * The typed bitrate the export window opens with (the user's list, item 5,
  * SnippStudio KLISTE-PLAN.md): the last one typed comes back when the window
- * opens on the Custom preset, kept in the field's range as a whole number;
+ * opens on the Custom preset, kept in the field's range to two decimal places;
  * 0 (the quality choices) for any other preset or anything else read back.
  */
 export function customMbpsAtStart(preset: string, stored: string | null): number {
   if (preset !== 'custom' || stored === null) return 0
   const n = Number(stored)
   if (!Number.isFinite(n) || n <= 0) return 0
-  return Math.min(CUSTOM_MBPS_MAX, Math.max(CUSTOM_MBPS_MIN, Math.round(n)))
+  const bounded = Math.min(CUSTOM_MBPS_MAX, Math.max(CUSTOM_MBPS_MIN, n))
+  return Math.round(bounded * 100) / 100
 }

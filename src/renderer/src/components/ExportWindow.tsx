@@ -112,6 +112,12 @@ const rememberedNumber = (key: string, fallback: number, choices?: readonly numb
   if (!Number.isFinite(number)) return fallback
   return choices && !choices.some((choice) => Math.abs(choice - number) < 1e-9) ? fallback : number
 }
+const rememberedQualityFactor = (): number => {
+  // Before the smaller-file adjustment, Standard was 0.08 bits per pixel per
+  // frame. Keep existing profiles on Standard when its target moves to 0.04.
+  if (remembered(QUALITY_KEY) === '0.08') return QUALITY_STANDARD
+  return rememberedNumber(QUALITY_KEY, QUALITY_HIGH_FACTOR, [QUALITY_STANDARD, QUALITY_HIGH_FACTOR, QUALITY_MAXIMUM])
+}
 const rememberedFlag = (key: string, fallback: boolean): boolean => {
   const value = remembered(key)
   return value === '1' ? true : value === '0' ? false : fallback
@@ -169,7 +175,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   const [target, setTarget] = useState<'shorts' | 'landscape'>(() => rememberedChoice(TARGET_KEY, ['shorts', 'landscape'], first.target))
   const [resolutionScale, setResolutionScale] = useState(() => rememberedNumber(RESOLUTION_KEY, first.scale))
   const [fps, setFps] = useState(() => rememberedNumber(FPS_KEY, project.settings.fps, FRAME_RATES))
-  const [bitrateFactor, setBitrateFactor] = useState(() => rememberedNumber(QUALITY_KEY, QUALITY_HIGH_FACTOR, [QUALITY_STANDARD, QUALITY_HIGH_FACTOR, QUALITY_MAXIMUM]))
+  const [bitrateFactor, setBitrateFactor] = useState(rememberedQualityFactor)
   // (The last one typed comes back with the Custom preset: KLISTE-PLAN.md, item 5.)
   const [customMbps, setCustomMbps] = useState(() => customMbpsAtStart(startPreset, remembered(MBPS_KEY)))
   const [videoFormat, setVideoFormat] = useState<ExportContainer>(() => rememberedChoice(VIDEO_FORMAT_KEY, EXPORT_FORMATS.filter((format) => !format.audioOnly).map((format) => format.id), 'mp4'))
@@ -505,7 +511,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     const short = Math.min(baseW, baseH)
     const lines = Math.min(o.w, o.h)
     const what =
-      Math.abs(o.scale - 1) < 1e-9 ? tr('export.size.project') : o.scale < 1 && lines < 1080 ? tr('export.size.fast') : lines === 1440 ? tr(short > 1440 ? 'export.size.qhdDown' : 'export.size.qhd') : lines === 2160 ? tr(short < 2160 ? 'export.size.uhdUp' : 'export.size.uhd') : tr('export.size.fast')
+      Math.abs(o.scale - 1) < 1e-9 ? tr('export.size.project') : lines === 720 ? tr('export.size.hd') : o.scale < 1 && lines < 1080 ? tr('export.size.fast') : lines === 1440 ? tr(short > 1440 ? 'export.size.qhdDown' : 'export.size.qhd') : lines === 2160 ? tr(short < 2160 ? 'export.size.uhdUp' : 'export.size.uhd') : tr('export.size.fast')
     return `${o.w} × ${o.h} (${what})`
   }
   const sizeOptions: SelectOption[] = sizes.map((o) => {
@@ -620,7 +626,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                     </Field>
                     {customMbps > 0 && (
                       <Field label={tr('export.mbps')}>
-                        <NumberField testid="export.mbps" size="sm" value={customMbps} min={CUSTOM_MBPS_MIN} max={CUSTOM_MBPS_MAX} step={1} unit="Mb/s" onChange={(v) => setCustomMbps(v)} />
+                        <NumberField className="export-bitrate" testid="export.mbps" size="sm" value={customMbps} min={CUSTOM_MBPS_MIN} max={CUSTOM_MBPS_MAX} step={0.01} decimals={2} unit="Mb/s" onChange={(v) => setCustomMbps(v)} />
                       </Field>
                     )}
                   </div>

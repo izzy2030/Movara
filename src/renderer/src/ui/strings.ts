@@ -493,6 +493,7 @@ export const STRINGS = {
   'export.resolution': { en: 'Size', tr: 'Boyut' },
   'export.size.project': { en: 'project', tr: 'proje' },
   'export.size.fast': { en: 'fast', tr: 'hızlı' },
+  'export.size.hd': { en: '720p', tr: '720p' },
   'export.size.qhd': { en: '1440p', tr: '1440p' },
   'export.size.qhdDown': { en: '1440p, smaller', tr: '1440p, daha küçük' },
   'export.size.uhd': { en: '4K', tr: '4K' },

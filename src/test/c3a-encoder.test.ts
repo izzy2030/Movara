@@ -68,7 +68,7 @@ test('the encoder is asked twice: hardware, then software (said), else refused w
   assert.deepEqual(thrown, { ok: true, hw: 'prefer-software' })
 })
 
-test("High and Maximum never under YouTube's rates (decision 8); Standard as before", () => {
+test("High and Maximum never under YouTube's rates (decision 8); Standard targets smaller files", () => {
   assert.equal(bitrateFloor(1920, 1080, 30), 8e6)
   assert.equal(bitrateFloor(1920, 1080, 60), 12e6)
   assert.equal(bitrateFloor(3840, 2160, 30), 45e6)
@@ -83,8 +83,9 @@ test("High and Maximum never under YouTube's rates (decision 8); Standard as bef
   // 60 Mbps was the editor's cap: the floor lifts it.
   assert.equal(videoBitrateOf(3840, 2160, 60, QUALITY_HIGH_FACTOR), 68e6)
   assert.equal(videoBitrateOf(3840, 2160, 60, QUALITY_MAXIMUM), 68e6)
-  // Standard keeps its formula (0.08 bits a pixel a frame).
-  assert.equal(videoBitrateOf(1920, 1080, 30, QUALITY_STANDARD), Math.round(1920 * 1080 * 30 * 0.08))
+  // Standard targets half the former bitrate, and uses a 1 Mbps floor.
+  assert.equal(videoBitrateOf(1920, 1080, 30, QUALITY_STANDARD), Math.round(1920 * 1080 * 30 * 0.04))
+  assert.equal(videoBitrateOf(640, 360, 30, QUALITY_STANDARD), 1e6)
   // Above the floor, the factor rules (Maximum at 1080p60 is 24.9 Mb/s).
   assert.equal(videoBitrateOf(1920, 1080, 60, QUALITY_MAXIMUM), Math.round(1920 * 1080 * 60 * 0.2))
 })

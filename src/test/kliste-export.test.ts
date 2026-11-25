@@ -7,9 +7,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CUSTOM_MBPS_MAX, CUSTOM_MBPS_MIN, customMbpsAtStart } from '../renderer/src/export/quality'
 
-test('the custom bitrate comes back with the Custom preset, in range, a whole number', () => {
+test('the custom bitrate comes back with the Custom preset, in range, to two decimal places', () => {
   assert.equal(customMbpsAtStart('custom', '6'), 6)
-  assert.equal(customMbpsAtStart('custom', '12.4'), 12)
+  assert.equal(customMbpsAtStart('custom', '12.4'), 12.4)
+  assert.equal(customMbpsAtStart('custom', '1.37'), 1.37)
+  assert.equal(customMbpsAtStart('custom', '1.376'), 1.38)
   assert.equal(customMbpsAtStart('custom', '999'), CUSTOM_MBPS_MAX)
   assert.equal(customMbpsAtStart('custom', '0.2'), CUSTOM_MBPS_MIN)
   // Not a custom bitrate: the quality choices as before.
