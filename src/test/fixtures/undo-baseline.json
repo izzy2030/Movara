@@ -3701,5 +3701,16 @@
   },
   "result": "e8bf014dafb800cc",
   "undoRestores": true
+ },
+ {
+  "name": "setMainMagnet on",
+  "steps": 1,
+  "redoKept": false,
+  "before": "3278c3385e731402",
+  "after": "ce6284733a41b5cd",
+  "ui": {
+   "dirty": true
+  },
+  "undoRestores": true
  }
 ]

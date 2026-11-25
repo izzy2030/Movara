@@ -723,6 +723,7 @@ const SCENARIOS: Scenario[] = [
   { name: 'setTrackMagnet on gathers', setup: (s) => s().moveClip('cc', 26), run: (s) => s().setTrackMagnet('v1', true) },
   { name: 'setTrackMagnet off', packed: true, run: (s) => s().setTrackMagnet('v1', false) },
   { name: 'setTrackMagnet as it is', packed: true, run: (s) => s().setTrackMagnet('v1', true) },
+  { name: 'setMainMagnet on', run: (s) => s().setMainMagnet(true) },
   // -- the user's lock of a clip against agents (KAPSAM-AJAN-PLAN.md, K1) --------------------------
   { name: 'setClipsAgentLock on', run: (s) => s().setClipsAgentLock(['cb', 'ca'], true) },
   { name: 'setClipsAgentLock off', setup: (s) => s().setClipsAgentLock(['cb'], true), run: (s) => s().setClipsAgentLock(['cb'], false) },
@@ -1022,7 +1023,7 @@ const NOT_EDITS: Record<string, 'view' | 'status' | 'query' | 'clipboard' | 'his
   setPreviewQuality: 'view', setAdaptiveQuality: 'view', setPreviewView: 'view', setAudioDrift: 'view', focusInspector: 'view', setDirty: 'view',
   setProxiesEnabled: 'view', setEyedropper: 'view', setMaskOverlay: 'view', setClipTabActive: 'view', setLoopRange: 'view', setDragPreview: 'view',
   setSnapGuide: 'view', setRangePreview: 'view', setPlayheadSnap: 'view', setShowGuideOverlay: 'view', setUiLang: 'view', setCutterMode: 'view',
-  setSplitToolMode: 'view', setSlipToolMode: 'view', setMapPick: 'view', setScopeKind: 'view', setTime: 'view', setPlaying: 'view', selectClip: 'view',
+  setSplitToolMode: 'view', setSlipToolMode: 'view', setSingleVideoTrack: 'view', setMapPick: 'view', setScopeKind: 'view', setTime: 'view', setPlaying: 'view', selectClip: 'view',
   selectAll: 'view', selectCaptions: 'view', requestCaptionEdit: 'view', setPxPerSec: 'view', setTimelineMagnet: 'view', setMaskDrawMode: 'view',
   setSelectedTracker: 'view', toggleExportQueue: 'view', clearExportQueue: 'view', reorderExportQueue: 'view', clearCutMarks: 'view',
   selectNote: 'view', cancelNoteDraft: 'view', setNoteTool: 'view', setNoteColor: 'view', setNoteReview: 'view', setActiveShortSegment: 'view'

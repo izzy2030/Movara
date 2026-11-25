@@ -47,6 +47,17 @@ export const TimelineToolbar = memo(function TimelineToolbar({ followPlayhead, s
   const setSlipToolMode = useStore((s) => s.setSlipToolMode)
   const setSplitToolMode = useStore((s) => s.setSplitToolMode)
   const playheadSnap = useStore((s) => s.playheadSnap)
+  const magnetic = useStore((s) => {
+    const tracks = s.project.tracks
+    const primary = [
+      [...tracks].reverse().find((track) => track.kind === 'video'),
+      tracks.find((track) => track.kind === 'audio')
+    ].filter((track): track is NonNullable<typeof track> => !!track)
+    return primary.length > 0 && primary.every((track) => !!track.autoPack)
+  })
+  const setMainMagnet = useStore((s) => s.setMainMagnet)
+  const singleVideoTrack = useStore((s) => s.singleVideoTrack)
+  const setSingleVideoTrack = useStore((s) => s.setSingleVideoTrack)
   const linkAV = useStore((s) => s.linkAV)
   const compoundSelection = useStore((s) => s.compoundSelection)
   const uncompoundClip = useStore((s) => s.uncompoundClip)
@@ -165,6 +176,26 @@ export const TimelineToolbar = memo(function TimelineToolbar({ followPlayhead, s
             node: (
               <ToolButton icon="locate-fixed" folds pressed={playheadSnap} testid="timeline.tool.snap" onClick={() => useStore.getState().setPlayheadSnap(!playheadSnap)} label={t('timeline.tool.snap')} hint={t('timeline.tool.snap.hint')}>
                 {t('timeline.tool.snap.short')}
+              </ToolButton>
+            )
+          },
+          {
+            id: 'magnetic',
+            label: t('timeline.tool.magnetic'),
+            featured: true,
+            node: (
+              <ToolButton icon="magnet" pressed={magnetic} testid="timeline.tool.magnetic" onClick={() => setMainMagnet(!magnetic)} label={t('timeline.tool.magnetic')} hint={t('timeline.tool.magnetic.hint')}>
+                {t('timeline.tool.magnetic')}
+              </ToolButton>
+            )
+          },
+          {
+            id: 'single-video-track',
+            label: t('timeline.tool.singleVideoTrack'),
+            featured: true,
+            node: (
+              <ToolButton icon="film" pressed={singleVideoTrack} testid="timeline.tool.single-video-track" onClick={() => setSingleVideoTrack(!singleVideoTrack)} label={t('timeline.tool.singleVideoTrack')} hint={t('timeline.tool.singleVideoTrack.hint')}>
+                {t('timeline.tool.singleVideoTrack')}
               </ToolButton>
             )
           },

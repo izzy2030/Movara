@@ -260,7 +260,15 @@ export function Timeline(): JSX.Element {
   // "After": the lanes show the agent's draft (components/agent/shown.ts).
   const after = useAfterProject()
   const liveTracks = useStore((s) => s.project.tracks)
-  const tracks = after ? after.tracks : liveTracks
+  const singleVideoTrack = useStore((s) => s.singleVideoTrack)
+  const allTracks = after ? after.tracks : liveTracks
+  const primaryVideoTrackId = [...allTracks].reverse().find((track) => track.kind === 'video')?.id
+  // Keep the primary lane visible while removing unused secondary rows from
+  // the way. Populated secondary rows stay visible so enabling this preference
+  // never hides existing edits.
+  const tracks = singleVideoTrack
+    ? allTracks.filter((track) => track.kind !== 'video' || track.id === primaryVideoTrackId || track.clipIds.length > 0)
+    : allTracks
   const fps = useStore((s) => s.project.settings.fps || 30)
   const liveEnd = useStore((s) => filmLength(s.project))
   const filmEnd = after ? Math.max(liveEnd, filmLength(after)) : liveEnd
@@ -847,7 +855,7 @@ export function Timeline(): JSX.Element {
           {agentOn && <NoteLane seek={(time, exact) => seekSnapped(time, exact)} scrubbingRef={scrubbing} />}
           <CaptionLanes />
           <TemplateLane />
-          <AddTrackStrip kind="video" binDropNew={binDropNew} seek={addTrackSeek} />
+          {!singleVideoTrack && <AddTrackStrip kind="video" binDropNew={binDropNew} seek={addTrackSeek} />}
           {tracks.map((track, ti) => (
             <TrackRow key={track.id} track={track} after={after} firstAudio={track.kind === 'audio' && tracks[ti - 1]?.kind === 'video'} emptyFirst={empty && track.id === tracks.find((x) => x.kind === 'video')?.id} />
           ))}

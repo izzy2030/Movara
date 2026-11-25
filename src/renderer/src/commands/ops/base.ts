@@ -92,6 +92,39 @@ export function isMainVideoTrack(p: Project, track: Track): boolean {
   return videoTracks[videoTracks.length - 1]?.id === track.id
 }
 
+/** Movara's primary timeline rows: V1 is the last video row, A1 the first
+ * audio row. Other rows remain independent lanes. */
+export function isPrimaryMagnetTrack(p: Project, track: Track): boolean {
+  if (track.kind === 'video') return isMainVideoTrack(p, track)
+  return p.tracks.find((t) => t.kind === 'audio')?.id === track.id
+}
+
+export function primaryMagnetTracks(p: Project): Track[] {
+  const video = [...p.tracks].reverse().find((t) => t.kind === 'video')
+  const audio = p.tracks.find((t) => t.kind === 'audio')
+  return [video, audio].filter((t): t is Track => !!t)
+}
+
+/** Turns the paired primary magnets on or off as one edit. On: gathers only
+ * those rows at zero, then carries linked partners by their displacement. */
+export function setPrimaryMagnet(p: Project, on: boolean): void {
+  const tracks = primaryMagnetTracks(p)
+  for (const track of tracks) track.autoPack = on
+  if (!on) return
+  const before = startsOf(p)
+  for (const track of tracks) {
+    if (track.locked) continue
+    const clips = track.clipIds.map((id) => p.clips[id]).filter(Boolean).sort((a, b) => a.start - b.start)
+    let cursor = 0
+    for (const clip of clips) {
+      clip.start = cursor
+      cursor += clip.duration
+    }
+    sortTrack(p, track)
+  }
+  carryPartners(p, before)
+}
+
 /**
  * Packs one track's clips back-to-back. On the main video track the run also
  * snaps to 0 so the first clip sits at the very start of the video; overlay

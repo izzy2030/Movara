@@ -10,7 +10,7 @@ import { JOIN_EPS } from '../playback/join'
 import { NEW_AUDIO_TRACK, NEW_VIDEO_TRACK, planTimelinePlacement, type TimelinePlacement } from '../timeline/placement'
 import { carryPartners, freePairs, keepPairsTogether, lockedPartner, onLockedTrack, partnersOf, relink, startsOf, withPartners } from './ops/links'
 import { automationOf, freshCopy, sliceClipAutomation, sliceMotionFx, slipAutomation, type ClipAutomation } from '../timeline/slice'
-import { applyAutoPack, cascadeTrack, clone, findTrack, forgetClips, newAssetsOf, nextTrackName, settleClipOnTrack, sortTrack } from './ops/base'
+import { applyAutoPack, cascadeTrack, clone, findTrack, forgetClips, isPrimaryMagnetTrack, newAssetsOf, nextTrackName, settleClipOnTrack, sortTrack } from './ops/base'
 import { clipsToSplit, splitClipsIn } from './ops/split'
 import { closeSpans, closeSpansPlan, rippleRange, type SpansPlan, type TrackSpan } from './ops/ripple'
 import { appendAssetToTimeline, applyMediaDrop, retimeClip } from './ops/media'
@@ -120,7 +120,19 @@ export const deleteClips = defineCommand<DeleteParams, string[]>({
     // the user's link, phase Ç2b.1.)
     const clipIds = deletableClipIds(p, ids)
     const gone = new Set(clipIds)
-    const gapLeft = !!ripple && !onlyItsTrack && rippleLeavesGap(p, clipIds)
+    const primaryIds = ids.filter((id) => {
+      const clip = p.clips[id]
+      const track = clip && findTrack(p, clip.trackId)
+      return !!track?.autoPack && isPrimaryMagnetTrack(p, track)
+    })
+    const primaryMagneticDelete = primaryIds.length > 0 && clipIds.every((id) => {
+      const clip = p.clips[id]
+      const track = clip && findTrack(p, clip.trackId)
+      return (!!track?.autoPack && isPrimaryMagnetTrack(p, track)) || primaryIds.some((primaryId) => partnersOf(p, p.clips[primaryId]).some((partner) => partner.id === id))
+    })
+    // A magnetic primary-track delete closes those rows through auto-pack;
+    // do not turn the toolbar's ripple action into a project-wide time cut.
+    const gapLeft = !!ripple && !onlyItsTrack && !primaryMagneticDelete && rippleLeavesGap(p, clipIds)
     // The time each one took, as it was (phase Ç2b.1, decision 1: a ripple
     // delete is the one ripple over that range).
     const spans = spansOf(p, clipIds)
@@ -140,7 +152,7 @@ export const deleteClips = defineCommand<DeleteParams, string[]>({
       delete p.clips[clipId]
     }
     forgetClips(p, clipIds)
-    if (ripple && !gapLeft) {
+    if (ripple && !gapLeft && !primaryMagneticDelete) {
       // Their own tracks only (Alt): closed together, and what moves up
       // takes its linked partner on another track along, or, where a pair
       // could not stay in step, nothing closes and the gaps stay
@@ -740,7 +752,8 @@ const addMediaParams = s.object({
   assetIds: s.array(s.id(), { min: 1 }),
   trackId: s.nullable(s.id()),
   start: s.time(),
-  newTrack: s.optional(s.nullable(s.enum(['video', 'audio'] as const)))
+  newTrack: s.optional(s.nullable(s.enum(['video', 'audio'] as const))),
+  singleVideoTrack: s.optional(s.boolean())
 })
 /** `assets` (files probed by the app) is the store's: not a parameter by name. */
 type AddMediaParams = Infer<typeof addMediaParams> & { assets?: Asset[] }
@@ -753,7 +766,7 @@ export const addMedia = defineCommand<AddMediaParams, { added: Asset[]; clipIds:
     for (const id of assetIds) requireAsset(p, id, 'clip.addMedia')
     if (trackId) requireTrack(p, trackId, 'clip.addMedia', { edit: true })
   },
-  apply(p, { assetIds, trackId, start, assets, newTrack }): { added: Asset[]; clipIds: string[] } {
+  apply(p, { assetIds, trackId, start, assets, newTrack, singleVideoTrack }): { added: Asset[]; clipIds: string[] } {
     const incoming = assets ?? []
     const fresh = newAssetsOf(p, incoming)
     // A dropped file the project already has places the asset it has.
@@ -763,7 +776,7 @@ export const addMedia = defineCommand<AddMediaParams, { added: Asset[]; clipIds:
       return [...p.assets, ...fresh].find((a) => a.id === id || (!!probed.path && a.path === probed.path && a.kind === probed.kind))?.id ?? id
     })
     p.assets.push(...fresh)
-    const clipIds = applyMediaDrop(p, ids, start, trackId, newTrack ?? null)
+    const clipIds = applyMediaDrop(p, ids, start, trackId, newTrack ?? null, singleVideoTrack)
     return { added: fresh, clipIds }
   }
 })

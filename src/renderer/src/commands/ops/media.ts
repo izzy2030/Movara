@@ -93,7 +93,8 @@ export function applyMediaDrop(
   assetIds: readonly string[],
   start: number,
   hoveredTrackId: string | null,
-  newTrack: 'video' | 'audio' | null
+  newTrack: 'video' | 'audio' | null,
+  singleVideoTrack = false
 ): string[] {
   const assets = assetIds
     .map((id) => p.assets.find((a) => a.id === id))
@@ -103,7 +104,7 @@ export function applyMediaDrop(
     kind: asset.kind === 'audio' ? 'audio' : 'video',
     duration: asset.kind === 'image' ? 4 : asset.duration
   }))
-  const plan = planMediaDrop(p, items, start, hoveredTrackId, newTrack)
+  const plan = planMediaDrop(p, items, start, hoveredTrackId, newTrack, singleVideoTrack)
   if (!plan) return []
   const made: Partial<Record<string, Track>> = {}
   for (const kind of plan.newTracks) {

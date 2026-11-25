@@ -8,7 +8,7 @@ import { automationOf, freshCopy, freshNestedIds, holdFxKeys, remapClipAutomatio
 import type { Asset, Clip, Project, Track } from '../../types'
 import { clipsOfTrack, instanceOf, neutralGrade, uid } from '../../types'
 import { setTemplateCut } from '../../templates/model'
-import { applyAutoPack, clone, dropLoneLinks, findTrack, forgetClips, freeTrackAt, settleClipOnTrack, sortTrack } from '../../commands/ops/base'
+import { applyAutoPack, clone, dropLoneLinks, findTrack, forgetClips, freeTrackAt, isPrimaryMagnetTrack, settleClipOnTrack, sortTrack } from '../../commands/ops/base'
 import { divideAutomation, divideClipExtras, targetClipAt } from '../../commands/ops/split'
 import { insertTimeElsewhere, lockedBehind, ripplePlan } from '../../commands/ops/ripple'
 import { notify } from '../../ui/toast-core'
@@ -134,15 +134,20 @@ export function cuttingActions(set: SetState, get: GetState, mutate: Mutate): Cu
       tellLockedPartner(get().project, requested, linkAV)
       const clipIds = deletableClipIds(get().project, requested, linkAV)
       if (clipIds.length === 0) return
+      const mainMagnetic = requested.length > 0 && requested.every((id) => {
+        const clip = get().project.clips[id]
+        const track = clip && findTrack(get().project, clip.trackId)
+        return !!track?.autoPack && isPrimaryMagnetTrack(get().project, track)
+      })
       // Material on another track in the time they took: deleted without
       // ripple, the gap stays, and the user is told once (Ç2b patch, item 3;
       // Alt closes their own tracks).
-      if (ripple && !onlyItsTrack && rippleLeavesGap(get().project, clipIds)) notify({ text: t('timeline.rippleGapLeft'), kind: 'info' })
-      else if (ripple && !onlyItsTrack) tellLockedBehind(get().project, Math.min(...clipIds.map((id) => get().project.clips[id].start)))
+      if (ripple && !mainMagnetic && !onlyItsTrack && rippleLeavesGap(get().project, clipIds)) notify({ text: t('timeline.rippleGapLeft'), kind: 'info' })
+      else if (ripple && !mainMagnetic && !onlyItsTrack) tellLockedBehind(get().project, Math.min(...clipIds.map((id) => get().project.clips[id].start)))
       // Alt, their own tracks only: a linked pair after them that could not
       // stay in step keeps every gap open, and that is said (22 Nov, K3).
       else if (ripple && onlyItsTrack) tellDeleteGapLeft(get().project, ownTrackClosePlan(get().project, clipIds, linkAV).blockedBy)
-      mutate((p) => void deleteClips.apply(p, { ids: clipIds, ripple, onlyItsTrack, linkAV }, env()))
+      mutate((p) => void deleteClips.apply(p, { ids: clipIds, ripple: mainMagnetic ? false : ripple, onlyItsTrack, linkAV }, env()))
       set({ selectedClipIds: get().selectedClipIds.filter((id) => !clipIds.includes(id)) })
     },
 

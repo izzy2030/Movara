@@ -57,14 +57,13 @@ function withLocalCaptionFont<P extends { captionStyle: { fontFamily: string } }
   if (family !== p.captionStyle.fontFamily) p.captionStyle = { ...p.captionStyle, fontFamily: family }
   return p
 }
-/** A new project's main picture lane (V1, the last video track) closes its
- *  gaps by itself: the lane magnet is on (22 November, L11; the user's list:
- *  "main track magnet"). It worked, but a new project started with it off,
- *  so deleting a clip left a hole. Only new projects: a loaded one keeps its
- *  own lanes as they were saved; the lane's magnet button turns it off. */
+/** New projects start with the primary video (last video row) and audio
+ *  (first audio row) magnets enabled. A loaded project keeps its saved rows. */
 export function withMainMagnet<P extends { tracks: { kind: string; autoPack?: boolean }[] }>(p: P): P {
   const main = [...p.tracks].reverse().find((t) => t.kind === 'video')
   if (main) main.autoPack = true
+  const audio = p.tracks.find((t) => t.kind === 'audio')
+  if (audio) audio.autoPack = true
   return p
 }
 export { SEGMENT_COLORS } from './shared'
@@ -396,6 +395,7 @@ export const useStore = create<EditorState>((set, get) => {
     selectedClipIds: [],
     pxPerSec: 60,
     timelineMagnet: true,
+    singleVideoTrack: (() => { try { return localStorage.getItem('autocut-single-video-track') === 'on' } catch { return false } })(),
     previewQuality: 1,
     adaptiveQuality: adaptiveQualityAtStart,
     previewView: { zoom: 1, x: 0, y: 0 },

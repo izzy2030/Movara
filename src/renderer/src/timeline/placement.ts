@@ -108,7 +108,8 @@ export function planMediaDrop(
   items: readonly MediaDropItem[],
   start: number,
   hoveredTrackId: string | null,
-  newTrack: 'video' | 'audio' | null
+  newTrack: 'video' | 'audio' | null,
+  singleVideoTrack = false
 ): MediaDropPlan | null {
   if (items.length === 0) return null
   const eps = KEY_EPS
@@ -127,13 +128,18 @@ export function planMediaDrop(
   for (const kind of ['video', 'audio'] as const) {
     const mine = items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind === kind)
     if (mine.length === 0) continue
-    if (newTrack === kind) {
+    if (newTrack === kind && !(singleVideoTrack && kind === 'video')) {
       laneFor[kind] = { trackId: kind === 'video' ? NEW_VIDEO_TRACK : NEW_AUDIO_TRACK, packed: false }
       newTracks.push(kind)
       continue
     }
-    const sameKind = project.tracks.filter((track) => track.kind === kind)
-    const home = hovered && hovered.kind === kind ? hovered : sameKind[0]
+    const allSameKind = project.tracks.filter((track) => track.kind === kind)
+    const primaryVideo = [...allSameKind].reverse().find((track) => track.kind === 'video')
+    const sameKind = singleVideoTrack && kind === 'video' && primaryVideo ? [primaryVideo] : allSameKind
+    const home = singleVideoTrack && kind === 'video' ? primaryVideo : hovered && hovered.kind === kind ? hovered : sameKind[0]
+    // Single-track mode never spills onto a secondary row or silently creates
+    // one when the primary row is locked.
+    if (singleVideoTrack && kind === 'video' && home?.locked) return null
     if (home && !home.locked && home.autoPack) {
       laneFor[kind] = { trackId: home.id, packed: true }
       continue

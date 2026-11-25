@@ -12,6 +12,7 @@ import { startDrag } from './drag'
 import { useTimelineView } from './view-state'
 import { Button, IconButton, TextField, Tooltip, useT, type MenuItem } from '../../ui'
 import { confirmDialog } from '../../ui/confirm'
+import { isPrimaryMagnetTrack, primaryMagnetTracks } from '../../commands/ops/base'
 
 export const TrackHeader = memo(TrackHeaderInner)
 
@@ -44,8 +45,13 @@ export function TrackHeaderInner({ track }: { track: Track }): JSX.Element {
   }, [menu])
 
   const togglePack = (): void => {
-    // (The pure command: the flag, and the gathering when it goes on.)
-    useStore.getState().setTrackMagnet(track.id, !track.autoPack)
+    const state = useStore.getState()
+    if (isPrimaryMagnetTrack(state.project, track)) {
+      const on = primaryMagnetTracks(state.project).every((row) => row.autoPack)
+      state.setMainMagnet(!on)
+    } else {
+      state.setTrackMagnet(track.id, !track.autoPack)
+    }
     setMenu(null)
   }
   const removeTrack = async (): Promise<void> => {

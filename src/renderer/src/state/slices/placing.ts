@@ -7,7 +7,7 @@
 import { planTimelinePlacement } from '../../timeline/placement'
 import type { Asset, Clip } from '../../types'
 import { uid } from '../../types'
-import { applyAutoPack, cascadeTrack, containScale, findTrack, gatherTrack, sortTrack } from '../../commands/ops/base'
+import { applyAutoPack, cascadeTrack, containScale, findTrack, gatherTrack, setPrimaryMagnet, sortTrack } from '../../commands/ops/base'
 import { sliceClipAutomation } from '../../timeline/slice'
 import { headRoom, takePart } from '../../timeline/media-time'
 import { appendAssetToTimeline, codeFilmMix } from '../../commands/ops/media'
@@ -51,6 +51,7 @@ export type PlacingActions = Pick<EditorState,
   | 'resolveTrackOverlaps'
   | 'packTrack'
   | 'setTrackMagnet'
+  | 'setMainMagnet'
   | 'packMainTrack'
 >
 
@@ -77,7 +78,7 @@ export function placingActions(set: SetState, get: GetState, mutate: Mutate): Pl
       // made, every clip (commands/clips.ts, clip.addMedia).
       let out: { added: Asset[]; clipIds: string[] } = { added: [], clipIds: [] }
       mutate((p) => {
-        out = addMedia.apply(p, { assetIds, trackId, start, assets: opts?.assets, newTrack: opts?.newTrack ?? null }, env())
+        out = addMedia.apply(p, { assetIds, trackId, start, assets: opts?.assets, newTrack: opts?.newTrack ?? null, singleVideoTrack: get().singleVideoTrack }, env())
       })
       return out
     },
@@ -320,6 +321,8 @@ export function placingActions(set: SetState, get: GetState, mutate: Mutate): Pl
     // The header's magnet button: the pure command (22 Nov; an agent's edit
     // can send the same). One undo step, as the button always was.
     setTrackMagnet: (trackId, on) => mutate((p) => void setMagnet.apply(p, { trackId, on }, env())),
+
+    setMainMagnet: (on) => mutate((p) => setPrimaryMagnet(p, on)),
 
     packMainTrack: () =>
       mutate((p) => {

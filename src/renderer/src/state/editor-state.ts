@@ -71,6 +71,9 @@ export interface EditorState {
   pxPerSec: number
   /** Timeline magnet: clips snap to each other while dragging when on. */
   timelineMagnet: boolean
+  /** Route dropped video onto the primary video row and hide unused video rows. */
+  singleVideoTrack: boolean
+  setSingleVideoTrack: (on: boolean) => void
   /** Preview render scale (1 = full). Never affects export. */
   previewQuality: number
   /** Let the preview drop its own resolution when a frame costs too much.
@@ -596,6 +599,8 @@ export interface EditorState {
   /** A track's magnet on or off (commands/tracks.ts track.setMagnet): on
    *  gathers its clips at 0 with no gaps and keeps them joined. One undo step. */
   setTrackMagnet: (trackId: string, on: boolean) => void
+  /** Toggles magnetic packing for the primary video and audio rows together. */
+  setMainMagnet: (on: boolean) => void
   /** Cascades clips right so nothing on a track ever overlaps. */
   resolveTrackOverlaps: (trackId?: string) => void
   /** Live drag ghost: previewed offset/track before a move is committed.

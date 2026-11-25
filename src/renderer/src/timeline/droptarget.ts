@@ -49,7 +49,7 @@ export function dropItemsOf(project: Project, assetIds: readonly string[]): Medi
 
 /** Where dropping these assets at this point would put them. */
 export function planDropAt(project: Project, assetIds: readonly string[], at: TimelineDropPoint): MediaDropPlan | null {
-  return planMediaDrop(project, dropItemsOf(project, assetIds), at.time, at.trackId, at.newTrack)
+  return planMediaDrop(project, dropItemsOf(project, assetIds), at.time, at.trackId, at.newTrack, useStore.getState().singleVideoTrack)
 }
 
 // An HTML5 drag's data can't be read until the drop, so the media bin says

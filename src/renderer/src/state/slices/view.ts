@@ -46,6 +46,7 @@ export type ViewActions = Pick<EditorState,
   | 'requestCaptionEdit'
   | 'setPxPerSec'
   | 'setTimelineMagnet'
+  | 'setSingleVideoTrack'
   | 'setTranscribeStatus'
   | 'setTranscribeProgress'
   | 'setExportStatus'
@@ -201,6 +202,10 @@ export function viewActions(set: SetState, get: GetState, mutate: Mutate): ViewA
     // could never be zoomed out far enough to see in one screen.
     setPxPerSec: (pxPerSec) => set({ pxPerSec: Math.min(600, Math.max(1, pxPerSec)) }),
     setTimelineMagnet: (timelineMagnet) => set({ timelineMagnet }),
+    setSingleVideoTrack: (singleVideoTrack) => {
+      try { localStorage.setItem('autocut-single-video-track', singleVideoTrack ? 'on' : 'off') } catch { /* session-only preference */ }
+      set({ singleVideoTrack })
+    },
     // The transcription's lines come from the engine in English: shown in the
     // interface's language (phase 9b; nothing but the top bar and the
     // Subtitles tab reads them).
