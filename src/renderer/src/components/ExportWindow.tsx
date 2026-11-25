@@ -274,19 +274,39 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   useEffect(() => {
     if (!out.video) return
     let live = true
-    for (const o of sizes)
-      for (const f of FRAME_RATES) {
-        const c = choiceOf(o.w, o.h, f)
-        void probeEncoder(c).then((v) => {
-          if (live) setVerdicts((prev) => (prev[keyOf(c)] ? prev : { ...prev, [keyOf(c)]: v }))
-        })
-      }
+    const choices = [
+      videoChoice(codec, outW, outH, fps, bitrateFor(outW, outH, fps), encoderPref),
+      ...sizes.flatMap((o) => FRAME_RATES.map((f) => choiceOf(o.w, o.h, f)))
+    ]
+    const seen = new Set<string>()
+    const queue = choices.filter((c) => {
+      const key = keyOf(c)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    let index = 0
+    let timer = 0
+    const next = (): void => {
+      if (!live || index >= queue.length) return
+      const c = queue[index++]
+      void probeEncoder(c).then((v) => {
+        if (!live) return
+        setVerdicts((prev) => (prev[keyOf(c)] ? prev : { ...prev, [keyOf(c)]: v }))
+        timer = window.setTimeout(next, 24)
+      })
+    }
+    // Let the dialog paint before asking the browser about every offered
+    // encoder combination. The selected setting is checked first; remaining
+    // choices are filled in gradually so opening Export stays responsive.
+    timer = window.setTimeout(next, 0)
     return () => {
       live = false
+      window.clearTimeout(timer)
     }
     // (sizesKey stands for sizes; choiceOf reads codec and the quality.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sizesKey, codec, bitrateFactor, customMbps, out.video, encoderPref])
+  }, [sizesKey, codec, bitrateFactor, customMbps, out.video, encoderPref, outW, outH, fps])
   const verdictOf = (w: number, h: number, f: number): EncoderVerdict | undefined => verdicts[keyOf(choiceOf(w, h, f))]
   const refusedText = (w: number, h: number, f: number): string =>
     tr('export.encoder.refused', { codec: codec === 'avc' ? 'H.264' : 'VP9', size: `${w} × ${h}`, fps: localNum(fpsLabel(f)), mbps: fmtNum(bitrateFor(w, h, f) / 1e6, 1, true) })
