@@ -22,7 +22,7 @@ import { pressRange } from '../agent/ScopeBand'
 
 export const TimelineToolbar = memo(function TimelineToolbar({ followPlayhead, setFollowPlayhead }: { followPlayhead: boolean; setFollowPlayhead: (on: boolean) => void }): JSX.Element {
   const t = useT()
-  const splitAtPlayhead = useStore((s) => s.splitAtPlayhead)
+  const splitTargetAtPlayhead = useStore((s) => s.splitTargetAtPlayhead)
   const selectedClipIds = useStore((s) => s.selectedClipIds)
   const deleteClips = useStore((s) => s.deleteClips)
   const cutMarks = useStore((s) => s.cutMarks)
@@ -101,7 +101,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({ followPlayhead, s
             label: t('timeline.tool.split'),
             featured: true,
             node: (
-              <ToolButton icon="scissors" folds testid="timeline.tool.split" onClick={() => splitAtPlayhead()} label={t('timeline.tool.split')} hint={t('timeline.tool.split.hint')} shortcut="s">
+              <ToolButton icon="scissors" folds testid="timeline.tool.split" onClick={() => splitTargetAtPlayhead()} label={t('timeline.tool.split')} hint={t('timeline.tool.split.hint')} shortcut="s">
                 {t('timeline.tool.split.short')}
               </ToolButton>
             )

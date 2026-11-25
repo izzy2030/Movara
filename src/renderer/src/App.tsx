@@ -1263,7 +1263,7 @@ export function App(): JSX.Element {
             }
           }, false)
         case b.split:
-          return run(() => s.splitAtPlayhead(), false)
+          return run(() => s.splitTargetAtPlayhead(), false)
         case b.splitHere:
           return run(() => s.splitTargetAtPlayhead())
         case b.trimLeft:

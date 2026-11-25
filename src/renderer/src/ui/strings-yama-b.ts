@@ -31,7 +31,7 @@ export const STRINGS_YAMA_B = {
   // ---- E8: the Shortcuts window's actions and keys (shortcuts.ts) ----------------
   'keys.act.playPause': { en: 'Play / Pause', tr: 'Oynat / Duraklat' },
   'keys.act.delete': { en: 'Delete selection / cut region', tr: 'Seçimi ya da kesim aralığını sil' },
-  'keys.act.split': { en: 'Split at playhead', tr: 'Oynatma çizgisinde böl' },
+  'keys.act.split': { en: 'Split the clip under the playhead', tr: 'Oynatma çizgisinin altındaki klibi böl' },
   'keys.act.splitTool': { en: 'Split tool (click a clip to split there)', tr: 'Bölme aracı (bir klibe tıkla, orada böler)' },
   'keys.act.slipTool': { en: 'Slip tool (drag a clip to slide its footage)', tr: 'Kaydırma aracı (klibi sürükle, görüntüsü içinde kayar)' },
   'keys.act.cutter': { en: 'Toggle cutter tool', tr: 'Kesici aracını aç / kapat' },

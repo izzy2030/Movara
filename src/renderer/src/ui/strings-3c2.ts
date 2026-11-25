@@ -146,7 +146,7 @@ export const STRINGS_3C2 = {
   'timeline.tool.addAudio': { en: 'Add an audio track', tr: 'Ses şeridi ekle' },
   'timeline.tool.split': { en: 'Split at playhead', tr: 'Oynatma çizgisinde böl' },
   'timeline.tool.split.short': { en: 'Split', tr: 'Böl' },
-  'timeline.tool.split.hint': { en: 'Split at the playhead, at once', tr: 'Oynatma çizgisinde hemen böl' },
+  'timeline.tool.split.hint': { en: 'Split the clip under the playhead, even if another clip is selected.', tr: 'Başka bir klip seçili olsa bile oynatma çizgisinin altındaki klibi böl.' },
   'timeline.tool.splitTool': { en: 'Split tool', tr: 'Bölme aracı' },
   'timeline.tool.splitTool.hint': { en: 'Split tool: click anywhere on a clip to split it at that point. Esc exits.', tr: 'Bölme aracı: bir klibi tıkladığın yerden böler. Esc çıkar.' },
   'timeline.tool.slip': { en: 'Slip tool', tr: 'Kaydırma aracı' },
