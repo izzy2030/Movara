@@ -39,6 +39,11 @@ export interface VideoChoice {
 /** What the export window's Encoder field is set to (cila E). */
 export type EncoderPref = 'auto' | 'software'
 
+/** The WebCodecs `hardwareAcceleration` hint for an encoder preference. */
+export function hardwareAccelerationFor(pref: EncoderPref): HwPref {
+  return pref === 'software' ? 'prefer-software' : 'prefer-hardware'
+}
+
 /** A choice as the window and the export ask it: "software" asks the
  *  software encoder only. */
 export function videoChoice(codec: VideoCodecId, width: number, height: number, fps: number, bitrate: number, pref: EncoderPref = 'auto'): VideoChoice {

@@ -14,7 +14,7 @@ import {
   type StreamTarget
 } from 'mediabunny'
 import { formatOf, type ExportContainer } from './formats'
-import { aacSteps, AUDIO_BITRATE, FILM_AUDIO_BITRATE, FILM_BITRATE_FACTOR, videoBitrateOf } from './quality'
+import { aacSteps, AUDIO_BITRATE, FILM_AUDIO_BITRATE, FILM_BITRATE_FACTOR, KEY_FRAME_INTERVAL, videoBitrateOf } from './quality'
 import { checkRoomFor, fileTarget, freeSpaceAt, outputFormat, packetBounds, plainFileError, saveWholeFile } from './file-target'
 import { sizeLabel, verifyWritten } from './verify'
 export { scaleForLines } from './quality'
@@ -48,8 +48,8 @@ import { t, t as text } from '../ui/strings'
 import { codeFilmsEnlarged, hdrShown } from './preflight'
 import { PRODUCT_NAME } from '../../../shared/product'
 
-/** A key frame every 2 s, said (phase Ç3a, decision 8). */
-export const KEY_FRAME_INTERVAL = 2
+/** A key frame every 4 s (export/quality.ts). */
+export { KEY_FRAME_INTERVAL }
 /** What a reversed clip's kept frames may take (bytes; decision 7): 32
  *  frames at 4K. */
 export const REVERSE_BYTES = 1100e6
@@ -574,9 +574,10 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
     videoSource = new CanvasSource(drawer.canvas, {
       codec: choice.codec,
       bitrate: videoBitrate,
+      bitrateMode: 'variable',
+      latencyMode: 'quality',
       // Exactly what was asked (encoder.ts): the level counting the frame rate
-      // (R28), the encoder that said yes, a key frame every 2 s (decision 8;
-      // it was mediabunny's unstated default).
+      // (R28), the encoder that said yes, a key frame every 4 s.
       fullCodecString: encoder.codecString,
       hardwareAcceleration: encoder.hw,
       keyFrameInterval: KEY_FRAME_INTERVAL,

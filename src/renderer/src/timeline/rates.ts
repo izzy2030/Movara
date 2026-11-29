@@ -60,6 +60,15 @@ export function listedRate(measured: number | undefined): number | null {
   return best
 }
 
+function isProjectEmptyForFirstVideo(
+  project: { clips: Record<string, unknown>; assets: readonly { kind: string }[]; captions?: readonly unknown[]; templates?: readonly unknown[]; unknownTemplates?: readonly unknown[] }
+): boolean {
+  if (Object.keys(project.clips).length > 0) return false
+  if (project.assets.length > 0) return false
+  if ((project.captions?.length ?? 0) > 0 || (project.templates?.length ?? 0) > 0 || (project.unknownTemplates?.length ?? 0) > 0) return false
+  return true
+}
+
 /**
  * The rate an empty project takes when its first video comes in (decision
  * 4): that video's, when it is a listed rate; null otherwise. Empty means
@@ -71,9 +80,23 @@ export function firstVideoRate(
   project: { clips: Record<string, unknown>; assets: readonly { kind: string }[]; captions?: readonly unknown[]; templates?: readonly unknown[]; unknownTemplates?: readonly unknown[] },
   added: readonly { kind: string; fps?: number; missing?: boolean }[]
 ): number | null {
-  if (Object.keys(project.clips).length > 0) return null
-  if (project.assets.length > 0) return null
-  if ((project.captions?.length ?? 0) > 0 || (project.templates?.length ?? 0) > 0 || (project.unknownTemplates?.length ?? 0) > 0) return null
+  if (!isProjectEmptyForFirstVideo(project)) return null
   const first = added.find((a) => a.kind === 'video' && !a.missing)
   return first ? listedRate(first.fps) : null
+}
+
+/**
+ * The frame size an empty project takes when its first video comes in: that
+ * video's width and height (even-aligned, positive), else null.
+ */
+export function firstVideoSize(
+  project: { clips: Record<string, unknown>; assets: readonly { kind: string }[]; captions?: readonly unknown[]; templates?: readonly unknown[]; unknownTemplates?: readonly unknown[] },
+  added: readonly { kind: string; width?: number; height?: number; missing?: boolean }[]
+): { width: number; height: number } | null {
+  if (!isProjectEmptyForFirstVideo(project)) return null
+  const first = added.find((a) => a.kind === 'video' && !a.missing)
+  if (!first || !first.width || !first.height || !Number.isFinite(first.width) || !Number.isFinite(first.height)) return null
+  const width = Math.round(first.width / 2) * 2
+  const height = Math.round(first.height / 2) * 2
+  return width > 0 && height > 0 ? { width, height } : null
 }

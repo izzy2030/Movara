@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SnippStudio contributors
+import './dom-stub'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { hardwareAccelerationFor } from '../renderer/src/export/encoder'
+import {
+  initialExportDefaults,
+  isUpscaling,
+  KEY_FRAME_INTERVAL,
+  minimumVideoBitrate,
+  QUALITY_HIGH_FACTOR,
+  QUALITY_STANDARD,
+  recommendedBitrate,
+  sourceVideoSize,
+  videoBitrateOf
+} from '../renderer/src/export/quality'
+import { useStore } from '../renderer/src/state/store'
+import { firstVideoSize } from '../renderer/src/timeline/rates'
+import type { Asset } from '../renderer/src/types'
+
+const videoAsset = (id: string, width: number, height: number, fps: number): Asset => ({
+  id,
+  kind: 'video',
+  name: `${id}.mp4`,
+  url: `file:///${id}.mp4`,
+  size: 1024,
+  duration: 10,
+  width,
+  height,
+  fps,
+  hasAudio: true
+})
+
+test('addAssets adopts first video resolution and FPS on an empty project in one undo step', () => {
+  const s = useStore.getState
+  s().newProject('16:9')
+  assert.deepEqual(s().project.settings, { width: 1920, height: 1080, fps: 60 })
+
+  const before = s().past.length
+  s().addAssets([videoAsset('v720', 1280, 720, 30)])
+  assert.deepEqual(s().project.settings, { width: 1280, height: 720, fps: 30 })
+  assert.equal(s().past.length, before + 1)
+
+  s().undo()
+  assert.deepEqual(s().project.settings, { width: 1920, height: 1080, fps: 60 })
+  assert.equal(s().project.assets.length, 0)
+
+  s().redo()
+  // Second video does not overwrite project resolution or FPS.
+  s().addAssets([videoAsset('v1080', 1920, 1080, 25)])
+  assert.deepEqual(s().project.settings, { width: 1280, height: 720, fps: 30 })
+
+  // Non-empty projects keep their resolution.
+  assert.equal(firstVideoSize({ clips: { c: {} }, assets: [] }, [videoAsset('x', 1280, 720, 30)]), null)
+})
+
+test('initialExportDefaults uses project resolution and FPS when a video is loaded and resets stale 25fps', () => {
+  const loaded = initialExportDefaults({
+    hasVideo: true,
+    forSegments: false,
+    shortsMode: false,
+    vertical: false,
+    width: 1280,
+    height: 720,
+    projectFps: 30,
+    keptPreset: 'yt4k',
+    keptTarget: null,
+    keptScale: 1.5,
+    keptFps: 25,
+    keptYoutube: '1',
+    keptMbps: '1.7'
+  })
+  assert.equal(loaded.preset, 'custom')
+  assert.equal(loaded.resolutionScale, 1)
+  assert.equal(loaded.fps, 30)
+  assert.equal(loaded.customMbps, 0)
+  assert.equal(loaded.resetStoredFps, true)
+
+  const empty = initialExportDefaults({
+    hasVideo: false,
+    forSegments: false,
+    shortsMode: false,
+    vertical: false,
+    width: 1920,
+    height: 1080,
+    projectFps: 60,
+    keptPreset: null,
+    keptTarget: null,
+    keptScale: null,
+    keptFps: 25,
+    keptYoutube: null,
+    keptMbps: null
+  })
+  assert.equal(empty.preset, 'yt1080')
+  assert.equal(empty.resolutionScale, 1)
+  assert.equal(empty.fps, 25)
+  assert.equal(empty.resetStoredFps, false)
+
+  const emptyFresh = initialExportDefaults({
+    hasVideo: false,
+    forSegments: false,
+    shortsMode: false,
+    vertical: false,
+    width: 1920,
+    height: 1080,
+    projectFps: 60,
+    keptPreset: null,
+    keptTarget: null,
+    keptScale: null,
+    keptFps: null,
+    keptYoutube: null,
+    keptMbps: null
+  })
+  assert.equal(emptyFresh.preset, 'yt1080')
+  assert.equal(emptyFresh.fps, 60)
+})
+
+test('upscaling detection and bitrate floors/recommendations match 720p30 and 1080p30 targets', () => {
+  const project = {
+    tracks: [{ kind: 'video', hidden: false, clipIds: ['c1'] }],
+    clips: { c1: { assetId: 'v720', disabled: false } },
+    assets: [videoAsset('v720', 1280, 720, 30)]
+  }
+  const src = sourceVideoSize(project)
+  assert.deepEqual(src, { width: 1280, height: 720 })
+  assert.equal(isUpscaling(1280, 720, src), false)
+  assert.equal(isUpscaling(1920, 1080, src), true)
+
+  assert.equal(QUALITY_STANDARD, 0.08)
+  assert.equal(KEY_FRAME_INTERVAL, 4)
+  assert.equal(minimumVideoBitrate(1280, 720, 30), 2_000_000)
+  assert.equal(minimumVideoBitrate(1920, 1080, 30), 4_000_000)
+  assert.ok(videoBitrateOf(1280, 720, 30, QUALITY_STANDARD) >= 2_000_000)
+  assert.equal(recommendedBitrate(1280, 720, 30), videoBitrateOf(1280, 720, 30, QUALITY_HIGH_FACTOR))
+  assert.equal(recommendedBitrate(1280, 720, 30), 5_000_000)
+  assert.equal(recommendedBitrate(1920, 1080, 30), 8_000_000)
+})
+
+test('hardwareAccelerationFor maps checkbox preference to WebCodecs hardwareAcceleration', () => {
+  assert.equal(hardwareAccelerationFor('auto'), 'prefer-hardware')
+  assert.equal(hardwareAccelerationFor('software'), 'prefer-software')
+})

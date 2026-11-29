@@ -5,9 +5,11 @@
 // films' default, and the 1440p size. Pure: no DOM, so the tests can read it.
 
 /** The editor's quality choices: bits per pixel per frame. */
-export const QUALITY_STANDARD = 0.04
+export const QUALITY_STANDARD = 0.08
 export const QUALITY_HIGH_FACTOR = 0.12
 export const QUALITY_MAXIMUM = 0.2
+/** A key frame every 4 s (raised from 2 s to allocate more bits to picture detail). */
+export const KEY_FRAME_INTERVAL = 4
 /** The films' default: about 35 Mbps for
  *  1080p60, scaled by pixels × frames a second. */
 export const FILM_BITRATE_FACTOR = 35_000_000 / (1920 * 1080 * 60)
@@ -46,14 +48,69 @@ export function bitrateFloor(w: number, h: number, fps: number): number {
   return 0
 }
 
+/** Sensible minimum video bitrate (bits/s) by resolution and frame rate:
+ *  2 Mbps at 720p30, 4 Mbps at 1080p30, 1 Mbps below 720p. Used both as the
+ *  Standard preset floor and as the low-bitrate warning threshold in Custom. */
+export function minimumVideoBitrate(w: number, h: number, fps: number): number {
+  const lines = Math.min(w, h)
+  const high = fps > 31
+  if (lines >= 2160) return (high ? 30 : 20) * 1e6
+  if (lines >= 1440) return (high ? 12 : 8) * 1e6
+  if (lines >= 1080) return (high ? 6 : 4) * 1e6
+  if (lines >= 720) return (high ? 3 : 2) * 1e6
+  return MIN_STANDARD_VIDEO
+}
+
 /** The video bitrate (bits/s) for a frame size, a frame rate and a factor.
  *  High and above never under YouTube's rate for the size (bitrateFloor);
- *  Standard ("smaller file") as before. */
+ *  Standard uses `minimumVideoBitrate` (2 Mbps at 720p30, 4 Mbps at 1080p30). */
 export function videoBitrateOf(w: number, h: number, fps: number, factor: number): number {
-  const floor = factor >= QUALITY_HIGH_FACTOR - 1e-9 ? bitrateFloor(w, h, fps) : 0
-  const min = factor < QUALITY_HIGH_FACTOR - 1e-9 ? MIN_STANDARD_VIDEO : MIN_VIDEO
+  const isStd = factor < QUALITY_HIGH_FACTOR - 1e-9
+  const floor = isStd ? minimumVideoBitrate(w, h, fps) : bitrateFloor(w, h, fps)
+  const min = isStd ? MIN_STANDARD_VIDEO : MIN_VIDEO
   const cap = Math.max(floor, factor >= FILM_BITRATE_FACTOR - 1e-9 ? MAX_FILM_VIDEO : MAX_VIDEO)
   return Math.min(cap, Math.max(min, floor, Math.round(w * h * fps * factor)))
+}
+
+/** Shared recommended video bitrate (bits/s) for a resolution and frame rate
+ *  (matches the High preset, used by presets and Custom bitrate UI hints). */
+export function recommendedBitrate(width: number, height: number, fps: number): number {
+  return videoBitrateOf(width, height, fps, QUALITY_HIGH_FACTOR)
+}
+
+/** Highest source video dimensions in the project (from visible enabled video
+ *  clips first, falling back to non-missing video assets in the bin). */
+export function sourceVideoSize(project: {
+  tracks: readonly { kind: string; hidden?: boolean; clipIds: readonly string[] }[]
+  clips: Record<string, { assetId: string; disabled?: boolean } | undefined>
+  assets: readonly { id: string; kind: string; width?: number; height?: number; missing?: boolean }[]
+}): { width: number; height: number } | null {
+  const byId = new Map(project.assets.map((a) => [a.id, a]))
+  const active: { width: number; height: number }[] = []
+  for (const t of project.tracks) {
+    if (t.kind !== 'video' || t.hidden) continue
+    for (const id of t.clipIds) {
+      const c = project.clips[id]
+      if (!c || c.disabled) continue
+      const a = byId.get(c.assetId)
+      if (a && a.kind === 'video' && !a.missing && a.width && a.height) active.push({ width: a.width, height: a.height })
+    }
+  }
+  const pool =
+    active.length > 0
+      ? active
+      : project.assets
+          .filter((a) => a.kind === 'video' && !a.missing && a.width && a.height)
+          .map((a) => ({ width: a.width!, height: a.height! }))
+  if (pool.length === 0) return null
+  return pool.reduce((best, cur) => (cur.width * cur.height > best.width * best.height ? cur : best))
+}
+
+/** Whether exporting at `outW × outH` upscales beyond the source video size. */
+export function isUpscaling(outW: number, outH: number, source: { width: number; height: number } | null, shorts = false): boolean {
+  if (!source) return false
+  if (shorts) return outW > Math.max(1080, source.width) || outH > Math.max(1920, source.height)
+  return outW > source.width || outH > source.height
 }
 
 /** The quality's name for a factor (the export's summary). */
@@ -158,4 +215,95 @@ export function customMbpsAtStart(preset: string, stored: string | null): number
   if (!Number.isFinite(n) || n <= 0) return 0
   const bounded = Math.min(CUSTOM_MBPS_MAX, Math.max(CUSTOM_MBPS_MIN, n))
   return Math.round(bounded * 100) / 100
+}
+
+export interface ExportStartDefaults {
+  preset: 'yt1080' | 'yt4k' | 'shorts' | 'custom'
+  target: 'shorts' | 'landscape'
+  resolutionScale: number
+  fps: number
+  youtube: boolean
+  customMbps: number
+  resetStoredFps: boolean
+}
+
+/**
+ * Initial export dialog defaults: when a video is loaded (`hasVideo`),
+ * initialize resolution and FPS from project settings so stale localStorage
+ * values (such as an old 25 fps or an upscaled preset) never override the
+ * source. Only empty projects fall back to yt1080 / localStorage defaults.
+ */
+export function initialExportDefaults(opts: {
+  hasVideo: boolean
+  forSegments: boolean
+  shortsMode: boolean
+  vertical: boolean
+  width: number
+  height: number
+  projectFps: number
+  keptPreset: string | null
+  keptTarget: 'shorts' | 'landscape' | null
+  keptScale: number | null
+  keptFps: number | null
+  keptYoutube: string | null
+  keptMbps: string | null
+}): ExportStartDefaults {
+  if (opts.hasVideo) {
+    const preset: 'yt1080' | 'yt4k' | 'shorts' | 'custom' = opts.forSegments
+      ? 'shorts'
+      : opts.shortsMode || opts.vertical
+        ? opts.keptPreset === 'custom'
+          ? 'custom'
+          : 'shorts'
+        : opts.keptPreset === 'yt1080' && opts.width === 1920 && opts.height === 1080
+          ? 'yt1080'
+          : 'custom'
+    const target: 'shorts' | 'landscape' =
+      preset === 'shorts'
+        ? opts.shortsMode || opts.forSegments
+          ? 'shorts'
+          : 'landscape'
+        : opts.shortsMode
+          ? (opts.keptTarget ?? 'shorts')
+          : 'landscape'
+    return {
+      preset,
+      target,
+      resolutionScale: 1,
+      fps: opts.projectFps,
+      youtube: preset === 'yt1080' ? true : preset === 'shorts' ? false : opts.keptYoutube !== '0',
+      customMbps: opts.keptPreset === 'custom' ? customMbpsAtStart(preset, opts.keptMbps) : 0,
+      resetStoredFps: opts.keptFps !== null && Math.abs(opts.keptFps - opts.projectFps) > 1e-6
+    }
+  }
+  const preset = startPresetOf(opts.keptPreset, {
+    forSegments: opts.forSegments,
+    shortsMode: opts.shortsMode,
+    vertical: opts.vertical,
+    width: opts.width,
+    height: opts.height
+  })
+  const defaultTarget: 'shorts' | 'landscape' =
+    preset === 'shorts'
+      ? opts.shortsMode || opts.forSegments
+        ? 'shorts'
+        : 'landscape'
+      : preset === 'custom' && opts.shortsMode
+        ? 'shorts'
+        : 'landscape'
+  const defaultScale =
+    preset === 'shorts'
+      ? scaleForLines(defaultTarget === 'shorts' ? 1080 : opts.width, defaultTarget === 'shorts' ? 1920 : opts.height, 1080)
+      : preset === 'custom'
+        ? 1
+        : scaleForLines(opts.width, opts.height, preset === 'yt4k' ? 2160 : 1080)
+  return {
+    preset,
+    target: opts.keptTarget ?? defaultTarget,
+    resolutionScale: opts.keptScale !== null && Number.isFinite(opts.keptScale) ? opts.keptScale : defaultScale,
+    fps: opts.keptFps !== null && Number.isFinite(opts.keptFps) ? opts.keptFps : opts.projectFps,
+    youtube: preset === 'shorts' ? false : preset === 'custom' ? opts.keptYoutube !== '0' : true,
+    customMbps: customMbpsAtStart(preset, opts.keptMbps),
+    resetStoredFps: false
+  }
 }

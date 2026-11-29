@@ -107,10 +107,18 @@ export function ExportProgress(): JSX.Element | null {
         <div className="ep-error">{localizeMessage(job.error)}</div>
       ) : (
         <div className="ep-facts">
-          {job.detail && <span className="ep-fact">{localizeMessage(job.detail)}</span>}
-          {!job.cancelled && <span className="ep-fact">{job.done ? t('win.export.took', { t: fmtLeft(elapsed) }) : t('win.export.soFar', { t: fmtLeft(elapsed) })}</span>}
+          {job.detail && <span className="ep-fact ep-fact-detail">{localizeMessage(job.detail)}</span>}
+          {!job.cancelled && (
+            <span className="ep-fact ep-fact-time" data-testid="export.elapsed">
+              {job.done ? t('win.export.took', { t: fmtLeft(elapsed) }) : t('win.export.soFar', { t: fmtLeft(elapsed) })}
+            </span>
+          )}
           {running && eta === null && <span className="ep-fact ep-left">{t('win.export.working')}</span>}
-          {job.done && job.bytes ? <span className="ep-fact" data-testid="export.done.size">{fmtBytes(job.bytes)}</span> : null}
+          {job.done && job.bytes ? (
+            <span className="ep-fact ep-fact-size" data-testid="export.done.size">
+              {fmtBytes(job.bytes)}
+            </span>
+          ) : null}
         </div>
       )}
       <div className="ep-actions">

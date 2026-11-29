@@ -9,7 +9,7 @@ import { assetInCompound, findTrack, forgetClips, newAssetsOf } from '../../comm
 import type { EditorState } from '../editor-state'
 import type { GetState, Mutate, SetState } from './types'
 import { runKey } from '../shared'
-import { firstVideoRate } from '../../timeline/rates'
+import { firstVideoRate, firstVideoSize } from '../../timeline/rates'
 import { setCodeEdits, setCodeParams, setProjectLook } from '../../commands/codefilm'
 import { defaultEnv } from '../../commands/core'
 
@@ -71,13 +71,18 @@ export function projectActions(set: SetState, get: GetState, mutate: Mutate): Pr
       // is no edit at all: no undo step (it used to push an empty one, which
       // also threw the redo history away), and the project stays saved.
       const added = newAssetsOf(get().project, assets)
-      // An empty project takes its first video's frame rate when it is a
-      // listed one (phase Ç3a, decision 4), in the same step.
+      // An empty project takes its first video's frame rate and resolution
+      // when it has nothing in it yet (phase Ç3a, decision 4), in the same step.
       const rate = firstVideoRate(get().project, added)
+      const size = firstVideoSize(get().project, added)
       if (added.length > 0)
         mutate((p) => {
           p.assets.push(...added)
           if (rate !== null) p.settings.fps = rate
+          if (size !== null) {
+            p.settings.width = size.width
+            p.settings.height = size.height
+          }
         })
       return added
     },

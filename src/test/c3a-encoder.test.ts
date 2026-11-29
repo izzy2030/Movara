@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { avcLevel, encoderConfig, probeEncoder, videoCodecString, vp9Level, type VideoChoice } from '../renderer/src/export/encoder'
-import { bitrateFloor, videoBitrateOf, QUALITY_HIGH_FACTOR, QUALITY_STANDARD, QUALITY_MAXIMUM } from '../renderer/src/export/quality'
+import { bitrateFloor, minimumVideoBitrate, recommendedBitrate, videoBitrateOf, QUALITY_HIGH_FACTOR, QUALITY_STANDARD, QUALITY_MAXIMUM } from '../renderer/src/export/quality'
 import { drawQuality, lookCap, surfaceWidth, withDrawQuality } from '../renderer/src/playback/draw/quality'
 
 test('the H.264 level counts the frame rate (report R28: 1080p60 is 4.2, 2160p60 5.2)', () => {
@@ -68,7 +68,7 @@ test('the encoder is asked twice: hardware, then software (said), else refused w
   assert.deepEqual(thrown, { ok: true, hw: 'prefer-software' })
 })
 
-test("High and Maximum never under YouTube's rates (decision 8); Standard targets smaller files", () => {
+test("High and Maximum never under YouTube's rates (decision 8); Standard uses 0.08 bpp and resolution floors", () => {
   assert.equal(bitrateFloor(1920, 1080, 30), 8e6)
   assert.equal(bitrateFloor(1920, 1080, 60), 12e6)
   assert.equal(bitrateFloor(3840, 2160, 30), 45e6)
@@ -79,12 +79,18 @@ test("High and Maximum never under YouTube's rates (decision 8); Standard target
   assert.equal(bitrateFloor(1920, 1080, 50), 12e6)
   assert.equal(bitrateFloor(1920, 1080, 30000 / 1001), 8e6)
   assert.equal(videoBitrateOf(1920, 1080, 30, QUALITY_HIGH_FACTOR), 8e6)
+  assert.equal(videoBitrateOf(1280, 720, 30, QUALITY_HIGH_FACTOR), 5e6)
+  assert.equal(recommendedBitrate(1280, 720, 30), 5e6)
+  assert.equal(recommendedBitrate(1920, 1080, 30), 8e6)
   assert.equal(videoBitrateOf(3840, 2160, 30, QUALITY_HIGH_FACTOR), 45e6)
   // 60 Mbps was the editor's cap: the floor lifts it.
   assert.equal(videoBitrateOf(3840, 2160, 60, QUALITY_HIGH_FACTOR), 68e6)
   assert.equal(videoBitrateOf(3840, 2160, 60, QUALITY_MAXIMUM), 68e6)
-  // Standard targets half the former bitrate, and uses a 1 Mbps floor.
-  assert.equal(videoBitrateOf(1920, 1080, 30, QUALITY_STANDARD), Math.round(1920 * 1080 * 30 * 0.04))
+  // Standard uses 0.08 bpp with 2 Mbps (720p30) and 4 Mbps (1080p30) floors, 1 Mbps below 720p.
+  assert.equal(minimumVideoBitrate(1280, 720, 30), 2e6)
+  assert.equal(minimumVideoBitrate(1920, 1080, 30), 4e6)
+  assert.equal(videoBitrateOf(1280, 720, 30, QUALITY_STANDARD), Math.round(1280 * 720 * 30 * 0.08))
+  assert.equal(videoBitrateOf(1920, 1080, 30, QUALITY_STANDARD), Math.round(1920 * 1080 * 30 * 0.08))
   assert.equal(videoBitrateOf(640, 360, 30, QUALITY_STANDARD), 1e6)
   // Above the floor, the factor rules (Maximum at 1080p60 is 24.9 Mb/s).
   assert.equal(videoBitrateOf(1920, 1080, 60, QUALITY_MAXIMUM), Math.round(1920 * 1080 * 60 * 0.2))

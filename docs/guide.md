@@ -61,10 +61,10 @@ To try everything without your own footage, use **File → Help → Open the sam
 
 - **Presets**: YouTube 1080p, YouTube 4K, Shorts / Reels (a vertical project), Custom.
 - **Format**: MP4 (H.264), WebM (VP9), or sound only: MP3, M4A (AAC), WAV.
-- **Size**: the project's size, smaller for speed, or larger up to 4K. **Frame rate** and **Quality**.
+- **Size**: the project's size (an empty project adopts the first imported video's resolution and frame rate), smaller for speed, or larger up to 4K. **Frame rate** and **Quality** (WebCodecs variable bitrate; x264 presets, CRF, and 2-pass encoding are not used by WebCodecs).
 - **Range**: the whole timeline or the in / out points.
 - **Loudness**: normalize to a target (YouTube's −14 LUFS by default for its presets).
-- **Encoder**: automatic (the graphics card's encoder when it takes the choice, else the software one) or software.
+- **Prefer software encoder (better quality, slower)**: switches WebCodecs `hardwareAcceleration` from automatic hardware-first to software (`prefer-software`), which can improve quality on low-bitrate H.264 exports at the cost of slower encoding.
 - The export window shows progress and the time left; **Renders** in the top bar lists the exports.
 - Other exports in the File menu: subtitles (.srt), SRT + word SRT + MP3 for a voice set, the current frame as PNG. Shorts segments export from the Shorts panel.
 

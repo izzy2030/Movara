@@ -61,10 +61,10 @@ Kendi görüntün olmadan her şeyi denemek için **Dosya → Yardım → Örnek
 
 - **Hazır ayarlar**: YouTube 1080p, YouTube 4K, Shorts / Reels (dikey bir proje), Özel.
 - **Biçim**: MP4 (H.264), WebM (VP9) ya da yalnız ses: MP3, M4A (AAC), WAV.
-- **Boyut**: projenin boyutu, hız için daha küçük ya da 4K'ya kadar daha büyük. **Kare hızı** ve **Kalite**.
+- **Boyut**: projenin boyutu (boş bir proje ilk içe aktarılan videonun çözünürlüğünü ve kare hızını alır), hız için daha küçük ya da 4K'ya kadar daha büyük. **Kare hızı** ve **Kalite** (WebCodecs değişken bit hızı; x264 önayarları, CRF ve 2 geçişli kodlama WebCodecs'te bulunmaz).
 - **Aralık**: bütün çizelge ya da giriş / çıkış noktaları.
 - **Ses yüksekliği**: bir hedefe eşitle (YouTube hazır ayarlarında varsayılan −14 LUFS).
-- **Kodlayıcı**: otomatik (seçimi alıyorsa ekran kartının kodlayıcısı, yoksa yazılım) ya da yazılım.
+- **Yazılım kodlayıcısını yeğle (daha iyi kalite, daha yavaş)**: WebCodecs `hardwareAcceleration` ayarını donanım öncelikliden yazılıma (`prefer-software`) çevirir; düşük bit hızlı H.264 dışa aktarmalarda daha yavaş kodlama karşılığında kaliteyi artırabilir.
 - Dışa aktarma penceresi ilerlemeyi ve kalan süreyi gösterir; üst çubuktaki **İşlemeler** dışa aktarmaları listeler.
 - Dosya menüsündeki öbür dışa aktarmalar: altyazılar (.srt), bir seslendirme takımı için SRT + kelime SRT + MP3, o anki kare (PNG). Shorts bölümleri Shorts panelinden dışa aktarılır.
 

@@ -17,6 +17,7 @@ import { ENCODER_FAULT, isEncoderFault } from './encoder'
 import { frameDrawer, picturesReady, preloadImagesForExport, probeHash } from './exporter'
 import type { RenderJob } from './parallel'
 import { frameTime } from '../timeline/rates'
+import { KEY_FRAME_INTERVAL } from './quality'
 
 /** The export last made ready here (a window draws several stretches of one). */
 let readyFor: string | null = null
@@ -50,8 +51,8 @@ export async function drawStretch(
   const sink = new WritableStream<StreamTargetChunk>({ write: async (c) => void (await write(c.position, c.data)) })
   // Pieces of 8 MB: a few writes a second at the films' bitrate.
   const output = new Output({ format: new Mp4OutputFormat(), target: new StreamTarget(sink, { chunked: true, chunkSize: 8 * 1024 * 1024 }) })
-  // The encoder the export asked for (encoder.ts), a key frame every 2 s.
-  const source = new CanvasSource(drawer.canvas, { codec: job.codec, bitrate: job.bitrate, keyFrameInterval: 2, ...(job.codecString ? { fullCodecString: job.codecString } : {}), ...(job.hw ? { hardwareAcceleration: job.hw } : {}) })
+  // The encoder the export asked for (encoder.ts), a key frame every 4 s.
+  const source = new CanvasSource(drawer.canvas, { codec: job.codec, bitrate: job.bitrate, bitrateMode: 'variable', latencyMode: 'quality', keyFrameInterval: KEY_FRAME_INTERVAL, ...(job.codecString ? { fullCodecString: job.codecString } : {}), ...(job.hw ? { hardwareAcceleration: job.hw } : {}) })
   output.addVideoTrack(source, { frameRate: fps })
   // An error of the hardware encoder is marked for the editor (phase Ç3
   // patch, G-1): the export stops with its own sentence, no lane retry.

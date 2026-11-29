@@ -21,7 +21,25 @@ import { type ExportSettings, stillSize, type StillSize } from '../export/export
 import { EXPORT_FORMATS, formatOf, safeFileName, type ExportContainer } from '../export/formats'
 import { chosenOutputs, outputPaths, runOutputs, type OutputKind } from '../export/outputs'
 import { api } from '../platform'
-import { CUSTOM_MBPS_MAX, CUSTOM_MBPS_MIN, customMbpsAtStart, QUALITY_HIGH_FACTOR, QUALITY_MAXIMUM, QUALITY_STANDARD, normalizeByDefault, outSize, resolutionChoices, scaleForLines, startPresetOf, videoBitrateOf, youtubePresetHolds } from '../export/quality'
+import {
+  CUSTOM_MBPS_MAX,
+  CUSTOM_MBPS_MIN,
+  customMbpsAtStart,
+  initialExportDefaults,
+  isUpscaling,
+  minimumVideoBitrate,
+  normalizeByDefault,
+  outSize,
+  QUALITY_HIGH_FACTOR,
+  QUALITY_MAXIMUM,
+  QUALITY_STANDARD,
+  recommendedBitrate,
+  resolutionChoices,
+  scaleForLines,
+  sourceVideoSize,
+  videoBitrateOf,
+  youtubePresetHolds
+} from '../export/quality'
 import { fpsLabel, probeEncoder, videoChoice, type EncoderPref, type EncoderVerdict, type VideoChoice } from '../export/encoder'
 import { codeFilmsEnlarged, hdrShown } from '../export/preflight'
 import { exportMarks, markedRange, setExportMark, subscribeExportMarks } from '../export/marks'
@@ -113,9 +131,8 @@ const rememberedNumber = (key: string, fallback: number, choices?: readonly numb
   return choices && !choices.some((choice) => Math.abs(choice - number) < 1e-9) ? fallback : number
 }
 const rememberedQualityFactor = (): number => {
-  // Before the smaller-file adjustment, Standard was 0.08 bits per pixel per
-  // frame. Keep existing profiles on Standard when its target moves to 0.04.
-  if (remembered(QUALITY_KEY) === '0.08') return QUALITY_STANDARD
+  // Keep profiles that saved the prior 0.04 Standard target on Standard (now 0.08).
+  if (remembered(QUALITY_KEY) === '0.04') return QUALITY_STANDARD
   return rememberedNumber(QUALITY_KEY, QUALITY_HIGH_FACTOR, [QUALITY_STANDARD, QUALITY_HIGH_FACTOR, QUALITY_MAXIMUM])
 }
 const rememberedFlag = (key: string, fallback: boolean): boolean => {
@@ -157,35 +174,62 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   const moving = out.video || out.sound || out.gif
 
   // ---- the preset that sets the rest ------------------------------------------
-  // (A YouTube preset that does not give its size in this project opens as
-  // Custom, and is closed: phase Ç3 patch, R-6.)
-  const startPreset: ExportPreset = startPresetOf(remembered(PRESET_KEY), { forSegments, shortsMode, vertical, width: pw, height: ph })
+  // When a video is loaded, initialize resolution and FPS from project
+  // settings (ignoring stale localStorage FPS / upscaling presets). Only empty
+  // projects fall back to yt1080 / localStorage defaults.
+  const hasVideo = project.assets.some((a) => a.kind === 'video' && !a.missing)
   const ytHolds = { yt1080: youtubePresetHolds(1080, pw, ph), yt4k: youtubePresetHolds(2160, pw, ph) }
   const settingsOf = (p: ExportPreset): { target: 'shorts' | 'landscape'; scale: number; youtube: boolean } => {
     if (p === 'shorts') {
-      const target = shortsMode || forSegments ? 'shorts' : 'landscape'
-      const [bw, bh] = target === 'shorts' ? [1080, 1920] : [pw, ph]
-      return { target, scale: scaleForLines(bw, bh, 1080), youtube: false }
+      const t = shortsMode || forSegments ? 'shorts' : 'landscape'
+      const [bw, bh] = t === 'shorts' ? [1080, 1920] : [pw, ph]
+      return { target: t, scale: scaleForLines(bw, bh, 1080), youtube: false }
     }
     if (p === 'custom') return { target: shortsMode ? 'shorts' : 'landscape', scale: 1, youtube: remembered(YOUTUBE_KEY) !== '0' }
     return { target: 'landscape', scale: scaleForLines(pw, ph, p === 'yt4k' ? 2160 : 1080), youtube: true }
   }
-  const first = settingsOf(startPreset)
-  const [preset, setPreset] = useState<ExportPreset>(startPreset)
-  const [target, setTarget] = useState<'shorts' | 'landscape'>(() => rememberedChoice(TARGET_KEY, ['shorts', 'landscape'], first.target))
-  const [resolutionScale, setResolutionScale] = useState(() => rememberedNumber(RESOLUTION_KEY, first.scale))
-  const [fps, setFps] = useState(() => rememberedNumber(FPS_KEY, project.settings.fps, FRAME_RATES))
+  const initialDefaults = useMemo(() => {
+    const keptTargetRaw = remembered(TARGET_KEY)
+    const keptScaleRaw = remembered(RESOLUTION_KEY)
+    const keptFpsRaw = remembered(FPS_KEY)
+    const keptScaleNum = keptScaleRaw === null ? NaN : Number(keptScaleRaw)
+    const keptFpsNum = keptFpsRaw === null ? NaN : Number(keptFpsRaw)
+    return initialExportDefaults({
+      hasVideo,
+      forSegments,
+      shortsMode,
+      vertical,
+      width: pw,
+      height: ph,
+      projectFps: project.settings.fps,
+      keptPreset: remembered(PRESET_KEY),
+      keptTarget: keptTargetRaw === 'shorts' || keptTargetRaw === 'landscape' ? keptTargetRaw : null,
+      keptScale: Number.isFinite(keptScaleNum) ? keptScaleNum : null,
+      keptFps: Number.isFinite(keptFpsNum) && FRAME_RATES.some((c) => Math.abs(c - keptFpsNum) < 1e-9) ? keptFpsNum : null,
+      keptYoutube: remembered(YOUTUBE_KEY),
+      keptMbps: remembered(MBPS_KEY)
+    })
+    // Compute initial defaults once when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (initialDefaults.resetStoredFps) remember(FPS_KEY, String(initialDefaults.fps))
+  }, [initialDefaults])
+  const [preset, setPreset] = useState<ExportPreset>(initialDefaults.preset)
+  const [target, setTarget] = useState<'shorts' | 'landscape'>(initialDefaults.target)
+  const [resolutionScale, setResolutionScale] = useState(initialDefaults.resolutionScale)
+  const [fps, setFps] = useState(initialDefaults.fps)
   const [bitrateFactor, setBitrateFactor] = useState(rememberedQualityFactor)
   // (The last one typed comes back with the Custom preset: KLISTE-PLAN.md, item 5.)
-  const [customMbps, setCustomMbps] = useState(() => customMbpsAtStart(startPreset, remembered(MBPS_KEY)))
+  const [customMbps, setCustomMbps] = useState(initialDefaults.customMbps)
   const [videoFormat, setVideoFormat] = useState<ExportContainer>(() => rememberedChoice(VIDEO_FORMAT_KEY, EXPORT_FORMATS.filter((format) => !format.audioOnly).map((format) => format.id), 'mp4'))
   const [soundFormat, setSoundFormat] = useState<ExportContainer>(() => rememberedChoice(SOUND_FORMAT_KEY, EXPORT_FORMATS.filter((format) => format.audioOnly).map((format) => format.id), 'm4a'))
   // Normalize: its own tick for the video and for the sound alone (phase Ç3
   // patch, S-4: on by default only under a YouTube preset, not carried into
   // Sound only).
-  const [videoNormalize, setVideoNormalize] = useState(() => rememberedFlag(VIDEO_NORMALIZE_KEY, normalizeByDefault('video', startPreset)))
+  const [videoNormalize, setVideoNormalize] = useState(() => rememberedFlag(VIDEO_NORMALIZE_KEY, normalizeByDefault('video', initialDefaults.preset)))
   const [soundNormalize, setSoundNormalize] = useState(() => rememberedFlag(SOUND_NORMALIZE_KEY, false))
-  const [youtube, setYoutube] = useState(() => rememberedFlag(YOUTUBE_KEY, first.youtube))
+  const [youtube, setYoutube] = useState(() => rememberedFlag(YOUTUBE_KEY, initialDefaults.youtube))
   // The encoder (cila E): Automatic each time the window opens; Software is
   // the way out of a graphics card's encoder that misbehaves.
   const [encoderPref, setEncoderPref] = useState<EncoderPref>(() => rememberedChoice(ENCODER_KEY, ['auto', 'software'], 'auto'))
@@ -355,6 +399,11 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   const hdr = useMemo(() => (!moving ? [] : hdrShown(project, ranged ? [inPoint, outPoint] : undefined)), [project, moving, ranged, inPoint, outPoint])
   const soloed = project.tracks.some((t) => t.solo)
   const vBitrate = bitrateFor(outW, outH, fps)
+  const sourceSize = useMemo(() => sourceVideoSize(project), [project])
+  const upscaling = out.video && isUpscaling(outW, outH, sourceSize, shorts)
+  const minCustomBitrate = minimumVideoBitrate(outW, outH, fps)
+  const recBitrate = recommendedBitrate(outW, outH, fps)
+  const lowBitrateWarn = out.video && customMbps > 0 && customMbps * 1_000_000 < minCustomBitrate
   const audioBytes = (f: typeof vFmt): number => ((f.audioBitrate || 48_000 * 2 * 16) / 8) * seconds
   const gifBytes = gifEstimate(gif.w, gif.h, gifFps, seconds)
   const gifLong = out.gif && (seconds > GIF_LONG_SEC || gifBytes > GIF_LARGE_BYTES)
@@ -596,14 +645,14 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                     <Field label={tr('export.fps')}>
                       <Select testid="export.fps" size="sm" value={String(fps)} options={fpsOptions} onChange={(v) => { setFps(Number(v)); custom() }} />
                     </Field>
-                    <Field label={tr('export.quality')}>
+                    <Field label={tr('export.quality')} more={tr('export.quality.webcodecsNote')}>
                       <Select
                         testid="export.quality"
                         size="sm"
                         value={customMbps > 0 ? 'custom' : String(bitrateFactor)}
                         options={qualityOptions}
                         onChange={(v) => {
-                          if (v === 'custom') setCustomMbps(customMbpsAtStart('custom', remembered(MBPS_KEY)) || 40)
+                          if (v === 'custom') setCustomMbps(customMbpsAtStart('custom', remembered(MBPS_KEY)) || Math.round((recBitrate / 1e6) * 100) / 100)
                           else {
                             setCustomMbps(0)
                             setBitrateFactor(Number(v))
@@ -612,25 +661,14 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                         }}
                       />
                     </Field>
-                    <Field label={tr('export.encoderChoice')}>
-                      <Select
-                        testid="export.encoder-choice"
-                        size="sm"
-                        value={encoderPref}
-                        options={[
-                          { value: 'auto', label: tr('export.encoderChoice.auto'), hint: tr('export.encoderChoice.auto.hint') },
-                          { value: 'software', label: tr('export.encoderChoice.software'), hint: tr('export.encoderChoice.software.hint') }
-                        ]}
-                        onChange={(v) => setEncoderPref(v as EncoderPref)}
-                      />
-                    </Field>
                     {customMbps > 0 && (
-                      <Field label={tr('export.mbps')}>
+                      <Field label={tr('export.mbps')} hint={tr('export.mbps.recommended', { mbps: fmtNum(recBitrate / 1e6, 1, true) })}>
                         <NumberField className="export-bitrate" testid="export.mbps" size="sm" value={customMbps} min={CUSTOM_MBPS_MIN} max={CUSTOM_MBPS_MAX} step={0.01} decimals={2} unit="Mb/s" onChange={(v) => setCustomMbps(v)} />
                       </Field>
                     )}
                   </div>
                   <div className="xw-checks">
+                    <Checkbox testid="export.prefer-software" label={tr('export.preferSoftware')} checked={encoderPref === 'software'} onChange={(v) => setEncoderPref(v ? 'software' : 'auto')} />
                     <Checkbox testid="export.normalize" label={tr('export.normalize')} checked={videoNormalize} onChange={(v) => { setVideoNormalize(v); custom() }} />
                     {!forSegments && (
                       <Checkbox
@@ -782,6 +820,16 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
             {soloed && moving && (
               <p className="xw-hint is-warn" data-testid="export.solo">
                 {tr('export.solo')}
+              </p>
+            )}
+            {upscaling && sourceSize && (
+              <p className="xw-hint is-warn" data-testid="export.upscale-warn">
+                {tr('export.upscaleWarn', { sw: sourceSize.width, sh: sourceSize.height })}
+              </p>
+            )}
+            {lowBitrateWarn && (
+              <p className="xw-hint is-warn" data-testid="export.low-bitrate-warn">
+                {tr('export.mbps.lowWarn', { min: fmtNum(minCustomBitrate / 1e6, 1, true), rec: fmtNum(recBitrate / 1e6, 1, true) })}
               </p>
             )}
             {enlarged.map((f) => (

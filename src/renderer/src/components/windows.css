@@ -54,36 +54,41 @@
 /* ---- The export window (ExportProgress): every export shows here ------------------- */
 .export-window {
   position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: var(--z-pop);
-  box-sizing: border-box; width: min(360px, calc(100vw - 36px)); padding: var(--space-3);
+  box-sizing: border-box; width: min(480px, calc(100vw - 36px)); padding: var(--space-4);
   border-radius: var(--r-card); background: var(--bg-raised);
-  box-shadow: var(--shadow-pop); color: var(--text); font-size: var(--fs-12);
+  box-shadow: var(--shadow-pop); color: var(--text); font-size: var(--fs-13);
 }
 .export-window.failed { background: var(--danger-soft); }
 .ep-head { display: flex; gap: var(--space-2); align-items: flex-start; }
 .ep-icon { display: inline-flex; flex: none; padding-top: 1px; color: var(--text-2); }
+.export-window.running .ep-icon { color: var(--note-text); }
+.export-window.done .ep-icon { color: var(--accent-text); }
 .export-window.failed .ep-icon { color: var(--danger-text); }
 .export-window.cancelled .ep-icon { color: var(--text-2); }
 .ep-words { flex: 1; min-width: 0; }
-.ep-title { font-size: var(--fs-13); font-weight: var(--fw-semibold); }
+.ep-title { font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 /* direction: rtl keeps the FILE NAME visible when a long path is cut short. */
-.ep-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--text-2); font-size: var(--fs-11); }
-.ep-step { margin-top: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); }
-.ep-bar { height: 5px; margin-top: var(--space-2); overflow: hidden; border-radius: var(--r-pill); background: var(--bg-app); }
+.ep-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--text-2); font-size: var(--fs-12); }
+.ep-step { margin-top: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); color: var(--text-2); }
+.ep-bar { height: 6px; margin-top: var(--space-2); overflow: hidden; border-radius: var(--r-pill); background: var(--bg-app); }
 .ep-bar > div { height: 100%; background: var(--accent); transition: width var(--dur-mid) linear; }
 /* The time left written on the bar itself. */
-.ep-bar.ep-bar-labelled { position: relative; height: 18px; border-radius: var(--r-ctl); }
+.ep-bar.ep-bar-labelled { position: relative; height: 20px; border-radius: var(--r-ctl); }
 .ep-bar.ep-bar-labelled > div { background: var(--accent-line); }
 .ep-bar.ep-bar-labelled > span {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  color: var(--text); font-size: var(--fs-11); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--text); font-size: var(--fs-12); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.ep-facts { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
+.ep-facts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 /* A small fact (also the renders panel's). */
 .ep-fact {
-  padding: 2px var(--space-2); border-radius: var(--r-pill);
-  background: var(--bg-hover); color: var(--text-2); font-size: var(--fs-11);
+  padding: var(--space-1) var(--space-2); border-radius: var(--r-pill);
+  background: var(--bg-hover); color: var(--text-2); font-size: var(--fs-12);
 }
-.ep-fact.ep-left { color: var(--text); }
+.ep-fact.ep-fact-detail { background: var(--note-soft); color: var(--note-text); }
+.ep-fact.ep-fact-time { background: var(--bg-app); color: var(--warn); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.ep-fact.ep-fact-size { background: var(--accent-soft); color: var(--accent-text); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.ep-fact.ep-left { color: var(--mark-text); }
 .ep-error { margin-top: var(--space-2); color: var(--danger-text); font-size: var(--fs-11); word-break: break-word; }
 .ep-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
 .ep-actions > .ui-btn { flex: 1; }
