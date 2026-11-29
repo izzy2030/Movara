@@ -162,22 +162,7 @@ export const normalize = (p: string) => {
 export const stripBom = (text: string): string => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
 export const parseJsonFile = (text: string): unknown => JSON.parse(stripBom(text))
 
-export const MEDIA_EXTENSIONS = new Set([
-  '.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v',
-  '.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.opus',
-  '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif'
-])
-export const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif'])
-export const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.opus'])
-
-export const MIME: Record<string, string> = {
-  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm',
-  '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo',
-  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
-  '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.opus': 'audio/ogg',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
-  '.gif': 'image/gif', '.bmp': 'image/bmp', '.avif': 'image/avif'
-}
+export { MEDIA_EXTENSIONS, IMAGE_EXTENSIONS, AUDIO_EXTENSIONS, MIME } from './media-types'
 
 export function pathToMediaUrl(p: string): string {
   return 'media://local/' + encodeURIComponent(normalize(p))

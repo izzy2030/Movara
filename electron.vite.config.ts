@@ -32,6 +32,8 @@ export default defineConfig(() => {
     main: {
       define: identity,
       build: {
+        // electron-builder omits node_modules, so bundle third-party deps (e.g. mediabunny) into out/main.
+        externalizeDeps: false,
         rollupOptions: {
           input: 'src/main/index.ts'
         }

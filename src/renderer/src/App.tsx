@@ -1529,7 +1529,7 @@ export function App(): JSX.Element {
         className="main"
         style={{ gridTemplateColumns: `${dockOpen ? layout.bin : DOCK_CATS_PX}px 6px 1fr 6px ${layout.inspector}px` }}
       >
-        <ErrorBoundary name="media and tools"><WorkspaceDock onImport={handleImport} onTranscribe={handleTranscribe} onTranscribeRange={handleTranscribeRange} /></ErrorBoundary>
+        <ErrorBoundary name="media and tools"><WorkspaceDock onImport={handleImport} onNew={() => void handleNew('16:9')} onTranscribe={handleTranscribe} onTranscribeRange={handleTranscribeRange} /></ErrorBoundary>
         {/* (Closed, the left panel is its category column alone: nothing to size.) */}
         {dockOpen ? <Splitter dir="v" testid="splitter.bin" onDrag={(d) => patchLayout({ bin: layout.bin + d })} /> : <span className="splitter-gap" aria-hidden="true" />}
         <div className="preview">

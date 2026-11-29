@@ -8,6 +8,7 @@ import path from 'node:path'
 import { ipcMain } from '../state'
 import { bundledModelDir } from '../models-ipc'
 import { userDataSiblings, analysisFileFor, pruneAnalysis, dirSize } from '../project-files'
+import { TS_REMUX_DIR } from '../ts-remux'
 
 export function registerAnalysisIpc(): void {
   // ---- Analysis cache -----------------------------------------------------
@@ -48,6 +49,7 @@ export function registerAnalysisIpc(): void {
     for (const dir of userDataSiblings()) {
       bytes += await dirSize(path.join(dir, 'whisper-models'))
       bytes += await dirSize(path.join(dir, 'analysis'))
+      bytes += await dirSize(path.join(dir, TS_REMUX_DIR))
     }
     return { bytes }
   })
@@ -64,9 +66,11 @@ export function registerAnalysisIpc(): void {
         await fs.rm(wm, { recursive: true, force: true }).catch(() => {})
       }
       // Derived data: re-created on demand the next time a clip is opened.
-      const an = path.join(dir, 'analysis')
-      freed += await dirSize(an)
-      await fs.rm(an, { recursive: true, force: true }).catch(() => {})
+      for (const sub of ['analysis', TS_REMUX_DIR]) {
+        const p = path.join(dir, sub)
+        freed += await dirSize(p)
+        await fs.rm(p, { recursive: true, force: true }).catch(() => {})
+      }
     }
     // No clearStorageData here: wiping the session's IndexedDB took the
     // user's imported fonts and LUTs with it (captions then drew in another

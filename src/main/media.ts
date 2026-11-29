@@ -17,6 +17,7 @@ import { allowedMediaPaths, normalize, MEDIA_EXTENSIONS, MIME, pathToMediaUrl, m
 import { locateMedia } from './project-media'
 import { keepVersions } from './codefilm-versions'
 import { foldKey } from './platform-path'
+import { remuxedMp4ForTs, TS_REMUX_DIR } from './ts-remux'
 
 export interface SfxEntry { id: string; name: string }
 export const sfxDir = () => path.join(app.getPath('userData'), 'sfx-library')
@@ -106,8 +107,19 @@ export async function serveMedia(request: Request, origin = 'file://'): Promise<
   } catch {
     return new Response('Not found', { status: 404, headers: CORS_HEADERS })
   }
-  const total = stat.size
-  const mime = MIME[path.extname(filePath).toLowerCase()] ?? 'application/octet-stream'
+  let servePath = filePath
+  let total = stat.size
+  const ext = path.extname(filePath).toLowerCase()
+  let mime = MIME[ext] ?? 'application/octet-stream'
+  if (ext === '.ts') {
+    const remuxPath = await remuxedMp4ForTs(filePath, stat.size, stat.mtimeMs, path.join(app.getPath('userData'), TS_REMUX_DIR))
+    const remuxStat = remuxPath ? await fs.stat(remuxPath).catch(() => null) : null
+    if (remuxPath && remuxStat?.isFile() && remuxStat.size > 0) {
+      servePath = remuxPath
+      total = remuxStat.size
+      mime = 'video/mp4'
+    }
+  }
   const rangeHeader = request.headers.get('range')
 
   let start = 0
@@ -134,7 +146,7 @@ export async function serveMedia(request: Request, origin = 'file://'): Promise<
     }
   }
 
-  const stream = createReadStream(filePath, { start, end })
+  const stream = createReadStream(servePath, { start, end })
   const headers: Record<string, string> = {
     ...CORS_HEADERS,
     'Content-Type': mime,

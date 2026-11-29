@@ -74,7 +74,12 @@ const launchFacts: LaunchFacts = { packaged: app.isPackaged, testCopy: e2eMode()
 // the single-instance lock (which is kept in it): the product and a dev copy
 // can be open together.
 app.setName(appNameFor(CHANNEL))
-if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+if (process.platform === 'win32' && app.isPackaged) {
+  // Only packaged builds claim APP_ID (com.movara.editor); calling
+  // setAppUserModelId in unpackaged dev/test runs makes Electron write
+  // Electron.lnk into the user's Start Menu.
+  app.setAppUserModelId(APP_ID)
+}
 {
   const profile = profileDirFor(CHANNEL, app.getPath('appData'), app.commandLine.hasSwitch('user-data-dir'))
   if (profile) {
@@ -140,9 +145,25 @@ function registerIpc() {
   registerLutIpc()
   registerFileIpc()
 
+  const activeNotifications = new Set<Notification>()
   ipcMain.handle('notification:render-done', (event) => {
-    if (process.platform !== 'win32' || !trustedSender(event.sender) || !Notification.isSupported()) return false
-    new Notification({ title: PRODUCT_NAME, body: mt('notification.render.done') }).show()
+    if (process.platform !== 'win32' || !trustedSender(event) || !Notification.isSupported()) return false
+    if (e2eMode()) return true
+    const win = ownerWindow(event.sender)
+    const notification = new Notification({ title: PRODUCT_NAME, body: mt('notification.render.done') })
+    activeNotifications.add(notification)
+    const drop = (): void => {
+      activeNotifications.delete(notification)
+    }
+    notification.on('click', () => {
+      drop()
+      const target = (win && !win.isDestroyed() ? win : null) ?? agentTarget()?.win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+      if (target) focusEditorWindow(target)
+      else createWindow()
+    })
+    notification.once('close', drop)
+    notification.once('failed', drop)
+    notification.show()
     return true
   })
 

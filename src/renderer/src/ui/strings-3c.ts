@@ -140,6 +140,8 @@ export const STRINGS_3C = {
   'bin.addAll.hint': { en: 'Append every imported file to the timeline in order', tr: 'İçe aktarılan her dosyayı sırayla çizelgenin sonuna ekle' },
   'bin.codeFilm.hint': { en: 'Add a film made in code: a folder with an index.html (any page plays as it is) and, if it has one, its sound in audio/mix.wav', tr: 'Kodla yapılmış bir film ekle: index.html’li bir klasör (her sayfa olduğu gibi oynar) ve varsa audio/mix.wav içindeki sesi' },
   'bin.import': { en: 'Import', tr: 'İçe aktar' },
+  'bin.new': { en: 'New', tr: 'Yeni' },
+  'bin.new.hint': { en: 'Start a new project', tr: 'Yeni proje başlat' },
   'bin.selected': { en: '{n} selected — drag any of them to the timeline to add all', tr: '{n} seçili — hepsini eklemek için birini çizelgeye sürükle' },
   'bin.files.one': { en: '{n} file', tr: '{n} dosya' },
   'bin.files.many': { en: '{n} files', tr: '{n} dosya' },

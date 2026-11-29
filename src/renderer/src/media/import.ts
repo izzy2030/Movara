@@ -11,7 +11,7 @@ import { t } from '../ui/strings'
 import { drawChecker } from './checker'
 import { PRODUCT_NAME } from '../../../shared/product'
 
-const VIDEO_EXT = /\.(mp4|mov|webm|mkv|avi|m4v)$/i
+const VIDEO_EXT = /\.(mp4|mov|webm|mkv|avi|m4v|ts)$/i
 const AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|avif)$/i
 
@@ -279,7 +279,7 @@ export async function importMediaFiles(): Promise<ImportResult> {
     const files = await api.openMediaDialog()
     for (const f of files) bases.push({ url: f.url, name: f.name, path: f.path, size: f.size, mtime: f.mtime })
   } else {
-    const files = await pickFilesBrowser('video/*,audio/*,image/*', true)
+    const files = await pickFilesBrowser('video/*,.ts,audio/*,image/*', true)
     for (const f of files) bases.push({ url: URL.createObjectURL(f), name: f.name, size: f.size, file: f })
   }
   return importBases(bases)

@@ -78,10 +78,11 @@
 .bin .bin-head { display: flex; align-items: center; gap: 2px; padding: var(--space-2); }
 .bin .bin-head .bin-title { flex: 1; font-size: var(--fs-13); font-weight: var(--fw-semibold); }
 .dock-page .bin-head .bin-title { display: none; }
-.dock-page .bin-head .bin-import { margin-left: auto; }
+.dock-page .bin-head .bin-new { margin-left: auto; }
 /* (Phase 9 audit patch D7) The Import button never gives up its word: at
    the default width (220 px) it gives its icon's room to it instead, so
    "Import" / "İçe aktar" is never cut; the icon tools take what is left. */
+.bin .bin-head .bin-new,
 .bin .bin-head .bin-import { flex: none; }
 @container dock (max-width: 260px) { .bin-head .bin-import > .ui-icon { display: none; } }
 .bin .bin-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-2); }

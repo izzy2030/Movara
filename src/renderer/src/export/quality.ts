@@ -266,10 +266,22 @@ export function initialExportDefaults(opts: {
         : opts.shortsMode
           ? (opts.keptTarget ?? 'shorts')
           : 'landscape'
+    const baseW = target === 'shorts' ? 1080 : opts.width
+    const baseH = target === 'shorts' ? 1920 : opts.height
+    const resolutionScale =
+      preset === 'custom' &&
+      opts.keptPreset === 'custom' &&
+      opts.keptScale !== null &&
+      Number.isFinite(opts.keptScale) &&
+      opts.keptScale > 0 &&
+      opts.keptScale <= 1 + 1e-9 &&
+      resolutionChoices(baseW, baseH).some((o) => Math.abs(o.scale - opts.keptScale!) < 1e-9)
+        ? opts.keptScale
+        : 1
     return {
       preset,
       target,
-      resolutionScale: 1,
+      resolutionScale,
       fps: opts.projectFps,
       youtube: preset === 'yt1080' ? true : preset === 'shorts' ? false : opts.keptYoutube !== '0',
       customMbps: opts.keptPreset === 'custom' ? customMbpsAtStart(preset, opts.keptMbps) : 0,

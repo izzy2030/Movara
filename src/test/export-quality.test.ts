@@ -77,6 +77,44 @@ test('initialExportDefaults uses project resolution and FPS when a video is load
   assert.equal(loaded.customMbps, 0)
   assert.equal(loaded.resetStoredFps, true)
 
+  // Saved non-upscaling resolution (e.g. 720p chosen on a 1080p project) is preserved.
+  const kept720On1080 = initialExportDefaults({
+    hasVideo: true,
+    forSegments: false,
+    shortsMode: false,
+    vertical: false,
+    width: 1920,
+    height: 1080,
+    projectFps: 30,
+    keptPreset: 'custom',
+    keptTarget: 'landscape',
+    keptScale: 720 / 1080,
+    keptFps: 30,
+    keptYoutube: '0',
+    keptMbps: '2.5'
+  })
+  assert.equal(kept720On1080.preset, 'custom')
+  assert.ok(Math.abs(kept720On1080.resolutionScale - 720 / 1080) < 1e-9)
+  assert.equal(kept720On1080.customMbps, 2.5)
+
+  // Stale 1080p-relative 720p scale (0.6667) does not shrink a 720p project.
+  const on720Project = initialExportDefaults({
+    hasVideo: true,
+    forSegments: false,
+    shortsMode: false,
+    vertical: false,
+    width: 1280,
+    height: 720,
+    projectFps: 30,
+    keptPreset: 'custom',
+    keptTarget: 'landscape',
+    keptScale: 720 / 1080,
+    keptFps: 30,
+    keptYoutube: '0',
+    keptMbps: '2.5'
+  })
+  assert.equal(on720Project.resolutionScale, 1)
+
   const empty = initialExportDefaults({
     hasVideo: false,
     forSegments: false,

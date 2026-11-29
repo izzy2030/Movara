@@ -223,7 +223,7 @@ export async function addCodeFilm(): Promise<void> {
   }
 }
 
-export function MediaBin({ onImport }: { onImport: () => void }): JSX.Element {
+export function MediaBin({ onImport, onNew }: { onImport: () => void; onNew: () => void }): JSX.Element {
   const t = useT()
   const allAssets = useStore((s) => s.project.assets)
   const assets = allAssets
@@ -591,6 +591,11 @@ export function MediaBin({ onImport }: { onImport: () => void }): JSX.Element {
         {/* Tools of the bin: icons alone (their names in the tooltips); Import
             keeps its word (GORSEL-PLAN.md). */}
         <ToolButton icon="arrow-right-to-line" disabled={usable === 0} testid="media.add-all" onClick={addAllToTimeline} label={t('bin.addAll')} hint={t('bin.addAll.hint')} />
+        <Tooltip content={t('bin.new.hint')}>
+          <Button variant="primary" testid="media.new" className="bin-new" onClick={onNew}>
+            {t('bin.new')}
+          </Button>
+        </Tooltip>
         <Button variant="secondary" icon="plus" testid="media.import" className="bin-import" onClick={onImport}>
           {t('bin.import')}
         </Button>

@@ -35,14 +35,20 @@ export const REQUIRED = ['config.json', 'generation_config.json', 'preprocessor_
 function main() {
   const check = process.argv.includes('--check')
   const rev = multilingualRevision()
-  if (!existsSync(SRC)) throw new Error(`No models/ folder (${SRC}): the speech model is not in git; see models-dist/README.md.`)
-  const want = readdirSync(SRC).filter((n) => isPackagedModel(n, rev))
+  const hasAll = (dir) => {
+    if (!existsSync(dir)) return false
+    const found = readdirSync(dir).filter((n) => isPackagedModel(n, rev))
+    return REQUIRED.every((r) => found.some((n) => n.endsWith('_' + r)))
+  }
+  const srcDir = !process.env.SNIPP_MODELS_DIR && !existsSync(SRC) && hasAll(DST) ? DST : SRC
+  if (!existsSync(srcDir)) throw new Error(`No models/ folder (${srcDir}): the speech model is not in git; see models-dist/README.md.`)
+  const want = readdirSync(srcDir).filter((n) => isPackagedModel(n, rev))
   const missing = REQUIRED.filter((r) => !want.some((n) => n.endsWith('_' + r)))
   if (missing.length) throw new Error(`models/ lacks the multilingual set's ${missing.join(', ')}`)
   mkdirSync(DST, { recursive: true })
   let copied = 0, kept = 0, bytes = 0
   for (const n of want) {
-    const from = join(SRC, n), to = join(DST, n)
+    const from = join(srcDir, n), to = join(DST, n)
     const size = statSync(from).size
     bytes += size
     if (existsSync(to) && statSync(to).size === size) { kept++; continue }

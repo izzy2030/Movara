@@ -55,7 +55,7 @@ function readView(): DockView {
   }
 }
 
-export function WorkspaceDock({ onImport, onTranscribe, onTranscribeRange }: { onImport: () => void; onTranscribe?: (source?: CaptionSource) => void; onTranscribeRange?: () => void }): JSX.Element {
+export function WorkspaceDock({ onImport, onNew, onTranscribe, onTranscribeRange }: { onImport: () => void; onNew: () => void; onTranscribe?: (source?: CaptionSource) => void; onTranscribeRange?: () => void }): JSX.Element {
   const t = useT()
   const [view, setView] = useState<DockView>(readView)
   const open = useDockOpen()
@@ -140,7 +140,7 @@ export function WorkspaceDock({ onImport, onTranscribe, onTranscribeRange }: { o
         />
       </div>
       <div className="dock-body ui-sliders-stacked" hidden={!open}>
-        <div className="dock-page" id="dock-page-media" role="tabpanel" aria-label={name('media')} hidden={view !== 'media'}><MediaBin onImport={onImport} /></div>
+        <div className="dock-page" id="dock-page-media" role="tabpanel" aria-label={name('media')} hidden={view !== 'media'}><MediaBin onImport={onImport} onNew={onNew} /></div>
         <div className="dock-page" id="dock-page-sounds" role="tabpanel" aria-label={name('sounds')} hidden={view !== 'sounds'}><SoundEffectsPanel active={view === 'sounds'} /></div>
         <div className="dock-page" id="dock-page-templates" role="tabpanel" aria-label={name('templates')} hidden={view !== 'templates'}><SectionScope name="dock.text" open={['Text: styles']}><TextPage active={open && view === 'templates'} /></SectionScope></div>
         <div className="dock-page dock-scroll" id="dock-page-captions" role="tabpanel" aria-label={name('captions')} hidden={view !== 'captions'}>{view === 'captions' && <SectionScope name="dock.captions" open={['Generate', 'Captions']}><CaptionsPage onTranscribe={onTranscribe} onTranscribeRange={onTranscribeRange} /></SectionScope>}</div>
