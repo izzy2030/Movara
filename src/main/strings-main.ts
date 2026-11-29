@@ -18,6 +18,7 @@ export function setMainLang(next: unknown): void {
 export const mainLang = (): MainLang => lang
 
 export const MAIN_STRINGS = {
+  'notification.render.done': { en: 'Your render is ready.', tr: 'Dışa aktarmanız hazır.' },
   // the open and save dialogs
   'sfx.title': { en: 'Add sound effects to {app}', tr: '{app} kitaplığına ses efekti ekle' },
   'sfx.button': { en: 'Add to library', tr: 'Kitaplığa ekle' },

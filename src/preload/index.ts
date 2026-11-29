@@ -394,6 +394,8 @@ const api = {
    *  works for paths this session's own save dialog or batch folder produced. */
   revealOutput: (p: string): Promise<boolean> => ipcRenderer.invoke('output:reveal', p),
   openOutput: (p: string): Promise<boolean> => ipcRenderer.invoke('output:open', p),
+  /** Show a Windows toast after a successful video render. */
+  notifyRenderComplete: (): Promise<boolean> => ipcRenderer.invoke('notification:render-done'),
   /** Rename a project: update the name inside the file AND rename the file on
    *  disk to "<name>.<ext>". Returns the new path. */
   renameProject: (path: string, name: string): Promise<{ ok: boolean; path?: string; error?: string }> =>

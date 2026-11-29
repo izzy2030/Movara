@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SnippStudio contributors
 
-import { app, BrowserWindow, dialog, Menu, protocol, session } from 'electron'
+import { app, BrowserWindow, dialog, Menu, Notification, protocol, session } from 'electron'
 import { mt, setMainLang } from './strings-main'
 import type { Session } from 'electron'
 import { existsSync, rmSync } from 'node:fs'
@@ -16,7 +16,7 @@ import { filmValues } from './codefilm-values'
 import { closeAllRenderWorkers, registerRenderWorkers, startRenderWorker } from './render-workers'
 import { appendAwakeSwitches } from './awake'
 import { agentNameFor, agentPortFor, appNameFor, BRANCH, CHANNEL, profileDirFor, windowTitleFor } from './channel'
-import { PRODUCT_NAME } from '../shared/product'
+import { APP_ID, PRODUCT_NAME } from '../shared/product'
 import { inheritOnFirstStart, registerProfileIpc } from './profile-inherit-run'
 import { hideFromDock, menuTemplate, windowKey } from './app-menu'
 import { argvForOpenFile, LaunchQueue } from './launch-queue'
@@ -74,6 +74,7 @@ const launchFacts: LaunchFacts = { packaged: app.isPackaged, testCopy: e2eMode()
 // the single-instance lock (which is kept in it): the product and a dev copy
 // can be open together.
 app.setName(appNameFor(CHANNEL))
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
 {
   const profile = profileDirFor(CHANNEL, app.getPath('appData'), app.commandLine.hasSwitch('user-data-dir'))
   if (profile) {
@@ -138,6 +139,12 @@ function registerIpc() {
   registerHelpIpc()
   registerLutIpc()
   registerFileIpc()
+
+  ipcMain.handle('notification:render-done', (event) => {
+    if (process.platform !== 'win32' || !trustedSender(event.sender) || !Notification.isSupported()) return false
+    new Notification({ title: PRODUCT_NAME, body: mt('notification.render.done') }).show()
+    return true
+  })
 
   // Quick-save (Ctrl+S / autosave): only to a path the user already chose
   // through a native dialog in this session.

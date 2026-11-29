@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SnippStudio contributors
 import { useStore } from '../state/store'
+import { api } from '../platform'
 import { beginExportJob, endExportJob, exportJobNotes, wasCancelled, type ExportKind } from './job'
 import { trackRender, type RenderTracker } from './render-tracker'
 
@@ -86,6 +87,9 @@ export async function runExportJob(
     if (notes.length) meta.detail = [meta.detail, ...notes.map((n) => `⚠ ${n}`)].filter(Boolean).join(' · ')
     set({ ...result, progress: 1, label: 'Done', done: true, endedAt: performance.now() })
     await tracker?.end('done', result.path ? { output: result.path } : {})
+    if (info.render && (kind === 'video' || kind === 'shorts')) {
+      void api?.notifyRenderComplete().catch(() => undefined)
+    }
     return true
   } catch (err) {
     settle()
