@@ -121,6 +121,8 @@ export interface EditorState {
     kind?: 'video' | 'sound' | 'shorts' | 'frame' | 'srt' | 'voiceset'
     /** Stopped with Cancel (done, but neither a failure nor a file). */
     cancelled?: boolean
+    /** Cancel was pressed and the job is tearing down. */
+    cancelling?: boolean
     /** performance.now() when it ended (the window's "took …"). */
     endedAt?: number
   } | null

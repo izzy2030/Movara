@@ -765,9 +765,11 @@ export function App(): JSX.Element {
         progress(0, 'Drawing it again in this window alone')
         data = await exportWith({ ...settings, workers: undefined })
       }
-      progress(0.995, 'Saving the file')
+      if (!streamed) {
+        checkRenderCancelled(signal)
+        progress(0.995, 'Saving the file')
+      }
       if (api && savePath) {
-        if (!streamed) checkRenderCancelled(signal)
         const result = streamed ? { saved: true, path: savePath } : await api.writeChosenFile(savePath, data)
         if (!result.saved) throw new Error(('error' in result && result.error) || 'could not write file')
         // The YouTube package beside it (round 9): its chapters from the

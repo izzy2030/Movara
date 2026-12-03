@@ -73,6 +73,11 @@ export async function runExportJob(
     if (pending) clearTimeout(pending)
     pending = null
   }
+  const onAbort = (): void => {
+    settle()
+    set({ progress: last, label: 'Cancelling…', cancelling: true })
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
   try {
     const result = await work(signal, progress, plan)
     settle()
@@ -85,7 +90,7 @@ export async function runExportJob(
     // behind a plain "Done".
     const notes = exportJobNotes()
     if (notes.length) meta.detail = [meta.detail, ...notes.map((n) => `⚠ ${n}`)].filter(Boolean).join(' · ')
-    set({ ...result, progress: 1, label: 'Done', done: true, endedAt: performance.now() })
+    set({ ...result, progress: 1, label: 'Done', done: true, cancelling: false, endedAt: performance.now() })
     await tracker?.end('done', result.path ? { output: result.path } : {})
     if (info.render && (kind === 'video' || kind === 'shorts')) {
       void api?.notifyRenderComplete().catch(() => undefined)
@@ -99,11 +104,12 @@ export async function runExportJob(
     // how many were saved and where; phase Ç3 patch, R-4).
     const said = (err as { said?: unknown } | null)?.said
     if (cancelled && typeof said === 'string') meta.detail = [meta.detail, said].filter(Boolean).join(' · ')
-    if (cancelled) set({ progress: last, label: 'Cancelled', done: true, cancelled: true, endedAt: performance.now() })
-    else set({ progress: 1, label: 'Failed', done: true, error, endedAt: performance.now() })
+    if (cancelled) set({ progress: last, label: 'Cancelled', done: true, cancelled: true, cancelling: false, endedAt: performance.now() })
+    else set({ progress: 1, label: 'Failed', done: true, cancelling: false, error, endedAt: performance.now() })
     await tracker?.end(cancelled ? 'cancelled' : 'failed', cancelled ? {} : { error })
     return false
   } finally {
+    signal.removeEventListener('abort', onAbort)
     endExportJob(signal)
   }
 }

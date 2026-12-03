@@ -118,6 +118,7 @@ export const STRINGS_FAZ9_B = {
   'err.p.saveThree': { en: 'Saving the three files', tr: 'Üç dosya kaydediliyor' },
   'err.p.saveSrt': { en: 'Saving the SRT file', tr: 'SRT dosyası kaydediliyor' },
   'err.p.saveFile': { en: 'Saving the file', tr: 'Dosya kaydediliyor' },
+  'err.p.cancelling': { en: 'Cancelling…', tr: 'Durduruluyor…' },
   'err.p.writeSubs': { en: 'Writing the subtitles', tr: 'Altyazılar yazılıyor' },
   'err.p.mp3Ready': { en: 'Getting the MP3 encoder ready', tr: 'MP3 kodlayıcısı hazırlanıyor' },
   'err.p.writeFile': { en: 'Writing the {ext} file', tr: '{ext} dosyası yazılıyor' },

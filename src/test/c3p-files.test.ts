@@ -56,9 +56,13 @@ test('R-1: a job whose file was put in place is Done, even if Cancel came after;
   assert.notEqual(useStore.getState().exportStatus?.cancelled, true)
   const dropped = await runExportJob('video', { target: 'x.mp4' }, async (signal) => {
     cancelExportJob()
+    // Cancelling immediately surfaces "Cancelling…" while tear-down runs.
+    assert.equal(useStore.getState().exportStatus?.cancelling, true)
+    assert.equal(useStore.getState().exportStatus?.label, 'Cancelling…')
     if (signal.aborted) throw new DOMException('Export cancelled', 'AbortError')
     return { path: 'x.mp4' }
   })
   assert.equal(dropped, false)
   assert.equal(useStore.getState().exportStatus?.cancelled, true)
+  assert.equal(useStore.getState().exportStatus?.cancelling, false)
 })

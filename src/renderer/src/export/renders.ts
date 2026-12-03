@@ -91,9 +91,11 @@ export function withProgress(s: RenderStatus, now: number, fraction: number, lab
   const p = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : s.progress))
   const samples = s.samples.filter(([t]) => now - t <= KEEP_MS)
   const last = samples[samples.length - 1]
+  const prev = samples[samples.length - 2]
   // Two close samples: the newer replaces the older (but the first stays,
-  // so a fresh job still has a start to measure from).
-  if (last && samples.length > 1 && now - last[0] < SAMPLE_GAP_MS) samples[samples.length - 1] = [now, p]
+  // so a fresh job still has a start to measure from). Compare against the
+  // sample before `last`, so frequent ticks still add a point every SAMPLE_GAP_MS.
+  if (last && prev && last[0] - prev[0] < SAMPLE_GAP_MS) samples[samples.length - 1] = [now, p]
   else samples.push([now, p])
   return { ...s, progress: p, label: label ?? s.label, samples, updatedAt: now }
 }

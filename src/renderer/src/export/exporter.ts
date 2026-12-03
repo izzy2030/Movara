@@ -272,6 +272,23 @@ async function exportAudioMix(project: Project, opts: ExportOptions, rangeStart:
   }
 }
 
+const CANCEL_CLEANUP_TIMEOUT_MS = 5_000
+
+/** Awaits cleanup (`output.cancel`, `file.done`) with a bounded timeout so a
+ *  wedged encoder or stream cannot leave an export stuck in "Cancelling…". */
+function settleWithin(p: Promise<unknown> | undefined, ms = CANCEL_CLEANUP_TIMEOUT_MS): Promise<void> {
+  if (!p) return Promise.resolve()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    p.then(() => {}, () => {}),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms)
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
+}
+
 /** LAME (WASM, `@mediabunny/mp3-encoder`), registered the first time an MP3
  *  is asked for — and only when the browser has no MP3 encoder of its own
  *  (Chromium has none). Loaded on demand, so it costs nothing at start-up. */
@@ -355,7 +372,7 @@ async function mixSoundOnly(s: ReturnType<typeof soundStream>, opts: ExportOptio
       opts.onProgress(0.98, `Writing the ${fmt.ext.toUpperCase()} file`)
       await cancellable(output.finalize(), opts.signal)
     } catch (err) {
-      await output.cancel().catch(() => {})
+      await settleWithin(output.cancel())
       throw err
     }
     s.finish()
@@ -666,8 +683,8 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
       opts.onWritten?.(file.bytes())
     }
   } catch (err) {
-    await output?.cancel().catch(() => {})
-    await file?.done(false).catch(() => {})
+    await settleWithin(output?.cancel())
+    await settleWithin(file?.done(false))
     // (A context lost on the way: that is what is said, not the decoder's
     // or encoder's error it caused.)
     if (contextLost && !opts.signal?.aborted) throw lostError()

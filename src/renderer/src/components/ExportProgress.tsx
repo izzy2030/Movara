@@ -73,6 +73,7 @@ export function ExportProgress(): JSX.Element | null {
   const pct = Math.max(0, Math.min(100, Math.floor(job.progress * 100)))
   const eta = running ? etaFromSamples([...samples.current, [elapsed, job.progress]]) : null
   const state = job.error ? 'failed' : job.cancelled ? 'cancelled' : job.done ? 'done' : 'running'
+  const cancelling = running && (!!job.cancelling || !exportJobRunning())
   const title =
     state === 'failed' ? t('win.export.failed') : state === 'cancelled' ? t('win.export.cancelled') : state === 'done' ? t(words.done) : t('win.export.runningPct', { what: t(words.running), pct })
   const icon: IconName = state === 'failed' ? 'triangle-exclamation-point' : state === 'cancelled' ? 'square' : state === 'done' ? 'circle-check' : words.icon
@@ -113,7 +114,7 @@ export function ExportProgress(): JSX.Element | null {
               {job.done ? t('win.export.took', { t: fmtLeft(elapsed) }) : t('win.export.soFar', { t: fmtLeft(elapsed) })}
             </span>
           )}
-          {running && eta === null && <span className="ep-fact ep-left">{t('win.export.working')}</span>}
+          {running && eta === null && !cancelling && pct < 99 && <span className="ep-fact ep-left">{t('win.export.working')}</span>}
           {job.done && job.bytes ? (
             <span className="ep-fact ep-fact-size" data-testid="export.done.size">
               {fmtBytes(job.bytes)}
@@ -124,8 +125,8 @@ export function ExportProgress(): JSX.Element | null {
       <div className="ep-actions">
         {running ? (
           <Tooltip content={t('win.export.cancel.hint')}>
-            <Button variant="danger" size="sm" icon="x" onClick={cancelExportJob} disabled={!exportJobRunning()}>
-              {t('win.cancel')}
+            <Button variant="danger" size="sm" icon={cancelling ? undefined : 'x'} onClick={cancelExportJob} disabled={cancelling}>
+              {cancelling ? t('renders.cancelling') : t('win.cancel')}
             </Button>
           </Tooltip>
         ) : (

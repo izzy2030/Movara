@@ -98,6 +98,10 @@ test('close samples are merged, but the first stays to measure from', () => {
   assert.equal(h.progress, 0.03)
   assert.equal(h.label, 'Drawing')
   assert.equal(h.updatedAt, T0 + 9000)
+  // Frequent ticks (250 ms, as runExportJob emits) still record a new sample every ~2 s.
+  let f = newRenderStatus({ name: 'f', source: 'snipp', now: T0 })
+  for (let ms = 250; ms <= 6_500; ms += 250) f = withProgress(f, T0 + ms, ms / 10_000)
+  assert.ok(f.samples.length >= 4 && f.samples.length <= 5, `expected ~4-5 samples, got ${f.samples.length}`)
 })
 
 test('frames drawn come from the label when it names them, else from the bar', () => {

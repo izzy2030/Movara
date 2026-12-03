@@ -156,6 +156,7 @@ const RULES: Rule[] = [
   { re: /Saving the three files/, key: 'err.p.saveThree' },
   { re: /Saving the SRT file/, key: 'err.p.saveSrt' },
   { re: /Saving the file/, key: 'err.p.saveFile' },
+  { re: /^Cancelling…$/, key: 'err.p.cancelling' },
   { re: /Writing the subtitles/, key: 'err.p.writeSubs' },
   { re: /Getting the MP3 encoder ready/, key: 'err.p.mp3Ready' },
   { re: /Writing the (\w+) file/, key: 'err.p.writeFile', names: ['ext'] },
