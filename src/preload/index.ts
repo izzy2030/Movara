@@ -62,6 +62,13 @@ export interface ImportedFolder {
   total?: number
 }
 
+export interface TsRemuxProgress {
+  name: string
+  path: string
+  progress: number
+  done: boolean
+}
+
 /** A project's media file as main found it (main/media.ts ResolvedMedia):
  *  its URL, its fingerprint (size, mtime) and where it is now. */
 export interface ResolvedMedia {
@@ -226,6 +233,13 @@ const api = {
   /** Resolves a dropped File to its on-disk path (empty string if synthetic). */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   /** Registers a dropped media file (validated in main) and returns its media:// info. */
+  onTsRemuxProgress: (cb: (p: TsRemuxProgress) => void): (() => void) => {
+    const listener = (_e: unknown, p: TsRemuxProgress): void => cb(p)
+    ipcRenderer.on('media:ts-progress', listener)
+    return () => {
+      ipcRenderer.removeListener('media:ts-progress', listener)
+    }
+  },
   /** Relink (phase Ç2a.2): which of `names` are media files in the folder
    *  of `picked` (a file just chosen in the open dialog). */
   // A project's .cube LUT file, read by the path the project stores (found

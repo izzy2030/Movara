@@ -9,6 +9,7 @@ import test from 'node:test'
 import { ALL_FORMATS, FilePathSource, Input } from 'mediabunny'
 import { MEDIA_EXTENSIONS, MIME } from '../main/media-types'
 import { pruneRemuxCache, remuxCachePath, remuxedMp4ForTs } from '../main/ts-remux'
+import { fastRemuxTsToMp4 } from '../main/ts-fast-remux'
 import { kindOfName } from '../renderer/src/media/import'
 
 // Minimal 0.2s 64x64 H.264 + AAC MPEG Transport Stream generated via ffmpeg -f mpegts.
@@ -145,6 +146,81 @@ test('pruneRemuxCache removes oldest entries while preserving keepPath', async (
 
     await pruneRemuxCache(dir, f3, 200)
     assert.deepEqual(readdirSync(dir).sort(), ['keep.mp4', 'mid.mp4'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+function shiftTsPts(src: Buffer, deltaTicks: number): Buffer {
+  const buf = Buffer.from(src)
+  const decodePts = (o: number): number =>
+    (buf[o] & 0x0e) * 536870912 + buf[o + 1] * 4194304 + (buf[o + 2] & 0xfe) * 16384 + buf[o + 3] * 128 + (buf[o + 4] >> 1)
+  const encodePts = (o: number, pts: number, prefix: number): void => {
+    buf[o] = (prefix << 4) | ((Math.floor(pts / 1073741824) & 0x07) << 1) | 1
+    buf[o + 1] = Math.floor(pts / 4194304) & 0xff
+    buf[o + 2] = ((Math.floor(pts / 32768) & 0x7f) << 1) | 1
+    buf[o + 3] = Math.floor(pts / 128) & 0xff
+    buf[o + 4] = ((pts & 0x7f) << 1) | 1
+  }
+  for (let p = 0; p + 188 <= buf.length; p += 188) {
+    const pusi = (buf[p + 1] & 0x40) !== 0
+    const pid = ((buf[p + 1] & 0x1f) << 8) | buf[p + 2]
+    if (!pusi || pid === 0 || pid === 0x1000) continue
+    const afc = (buf[p + 3] >> 4) & 3
+    let off = p + 4
+    if (afc === 2 || afc === 3) off += 1 + buf[off]
+    if (off + 14 <= p + 188 && buf[off] === 0 && buf[off + 1] === 0 && buf[off + 2] === 1) {
+      const flags = buf[off + 7] >> 6
+      if (flags === 2 || flags === 3) {
+        encodePts(off + 9, decodePts(off + 9) + deltaTicks, flags)
+        if (flags === 3 && off + 19 <= p + 188) {
+          encodePts(off + 14, decodePts(off + 14) + deltaTicks, 1)
+        }
+      }
+    }
+  }
+  return buf
+}
+
+test('fastRemuxTsToMp4 normalizes large non-zero PTS offsets and reports monotonic progress', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'movara-ts-fast-'))
+  try {
+    const tsPath = path.join(dir, 'offset.ts')
+    const outPath = path.join(dir, 'offset.mp4')
+    const cacheDir = path.join(dir, 'cache')
+    // Shift timestamps by +100 seconds (9,000,000 ticks at 90 kHz) and repeat 200x (~750 KB, ~60s).
+    const base = Buffer.from(TINY_TS_BASE64, 'base64')
+    const parts: Buffer[] = []
+    for (let i = 0; i < 200; i++) {
+      parts.push(shiftTsPts(base, 9_000_000 + i * 27_000))
+    }
+    writeFileSync(tsPath, Buffer.concat(parts))
+    const st = statSync(tsPath)
+
+    const progress: number[] = []
+    const mode = await fastRemuxTsToMp4(tsPath, outPath, st.size, (f) => progress.push(f))
+    assert.equal(mode, 'ok')
+    assert.ok(progress.length >= 1)
+    assert.equal(progress[progress.length - 1], 1)
+    for (let i = 1; i < progress.length; i++) {
+      assert.ok(progress[i] >= progress[i - 1], `progress went backwards: ${progress[i - 1]} -> ${progress[i]}`)
+    }
+
+    const input = new Input({ formats: ALL_FORMATS, source: new FilePathSource(outPath) })
+    try {
+      assert.equal(await input.getFirstTimestamp(), 0)
+      const dur = await input.computeDuration()
+      assert.ok(dur > 55 && dur < 65, `unexpected duration ${dur}`)
+      assert.ok((await input.getPrimaryVideoTrack()) !== null)
+      assert.ok((await input.getPrimaryAudioTrack()) !== null)
+    } finally {
+      input.dispose()
+    }
+
+    const cachedProgress: number[] = []
+    const cached = await remuxedMp4ForTs(tsPath, st.size, st.mtimeMs, cacheDir, (f) => cachedProgress.push(f))
+    assert.ok(cached)
+    assert.equal(cachedProgress[cachedProgress.length - 1], 1)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

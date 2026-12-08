@@ -19,6 +19,8 @@ export const subscribe = (fn: () => void): (() => void) => {
 export const snapshot = (): ToastItem[] => items
 
 export interface NotifyOptions {
+  /** Optional id to replace an existing toast in place. */
+  id?: number
   /** Already in words (t()). */
   text: string
   kind?: 'info' | 'error'
@@ -29,7 +31,7 @@ export interface NotifyOptions {
 
 /** Shows a toast; returns its id (for dismissToast). */
 export function notify(o: NotifyOptions): number {
-  const id = ++seq
+  const id = o.id ?? ++seq
   emit({ type: 'push', toast: { id, text: o.text, kind: o.kind ?? 'info', action: o.action, timeout: o.timeout ?? toastTimeout(o) } })
   return id
 }

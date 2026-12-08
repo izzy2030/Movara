@@ -6,16 +6,18 @@
 // Remuxing once into a disk-cached MP4 (without re-encoding) makes both
 // HTMLVideoElement playback and timestamp-0 probing/exporting work seamlessly
 // while keeping the user's original .ts file untouched on disk.
-import { ALL_FORMATS, Conversion, FilePathSource, FilePathTarget, Input, Mp4OutputFormat, Output } from 'mediabunny'
+import { ALL_FORMATS, Conversion, FilePathTarget, Input, Mp4OutputFormat, Output } from 'mediabunny'
 import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { renameWithRetry, tempPathFor } from './safe-write'
+import { createBufferedFileSource, fastRemuxTsToMp4 } from './ts-fast-remux'
 
 export const TS_REMUX_DIR = 'ts-remux'
 export const TS_REMUX_MAX_BYTES = 2 * 1024 * 1024 * 1024
 
 const inFlight = new Map<string, Promise<string | null>>()
+const progressListeners = new Map<string, Set<(fraction: number) => void>>()
 let pruning = false
 
 /** Deterministic cache path for a remuxed `.ts` source file (keyed by path, size, mtime). */
@@ -35,7 +37,8 @@ export async function remuxedMp4ForTs(
   filePath: string,
   size: number,
   mtimeMs: number,
-  cacheDir: string
+  cacheDir: string,
+  onProgress?: (fraction: number) => void
 ): Promise<string | null> {
   const dest = remuxCachePath(filePath, size, mtimeMs, cacheDir)
   const existing = await fs.stat(dest).catch(() => null)
@@ -45,32 +48,73 @@ export async function remuxedMp4ForTs(
     return dest
   }
 
+  let listeners = progressListeners.get(dest)
+  if (onProgress) {
+    if (!listeners) {
+      listeners = new Set()
+      progressListeners.set(dest, listeners)
+    }
+    listeners.add(onProgress)
+  }
+
   let pending = inFlight.get(dest)
   if (!pending) {
-    pending = buildRemux(filePath, dest, cacheDir).finally(() => {
+    const emit = (fraction: number): void => {
+      const set = progressListeners.get(dest)
+      if (!set) return
+      for (const fn of set) fn(fraction)
+    }
+    pending = buildRemux(filePath, dest, cacheDir, size, emit).finally(() => {
       inFlight.delete(dest)
+      progressListeners.delete(dest)
     })
     inFlight.set(dest, pending)
   }
-  return pending
+  return pending.finally(() => {
+    if (onProgress) progressListeners.get(dest)?.delete(onProgress)
+  })
 }
 
-async function buildRemux(filePath: string, dest: string, cacheDir: string): Promise<string | null> {
+async function buildRemux(
+  filePath: string,
+  dest: string,
+  cacheDir: string,
+  fileSize: number,
+  onProgress?: (fraction: number) => void
+): Promise<string | null> {
   await fs.mkdir(cacheDir, { recursive: true })
   const tmp = tempPathFor(dest)
   let input: Input | null = null
+  let fh: fs.FileHandle | null = null
   try {
-    input = new Input({ formats: ALL_FORMATS, source: new FilePathSource(filePath) })
-    const output = new Output({
-      format: new Mp4OutputFormat({ fastStart: false }),
-      target: new FilePathTarget(tmp)
-    })
-    const conv = await Conversion.init({ input, output })
-    if (!conv.isValid) return null
-    await conv.execute()
-    // Dispose before renaming/pruning so source & output handles are closed.
-    input.dispose()
-    input = null
+    const fast = await fastRemuxTsToMp4(filePath, tmp, fileSize, onProgress)
+    if (fast === 'fallback') {
+      await fs.rm(tmp, { force: true }).catch(() => {})
+      fh = await fs.open(filePath, 'r')
+      input = new Input({ formats: ALL_FORMATS, source: createBufferedFileSource(fh, fileSize) })
+      const output = new Output({
+        format: new Mp4OutputFormat({ fastStart: false }),
+        target: new FilePathTarget(tmp)
+      })
+      const conv = await Conversion.init({ input, output })
+      if (!conv.isValid) return null
+      if (onProgress) {
+        let lastPct = -1
+        conv.onProgress = (progress) => {
+          const pct = Math.min(100, Math.max(0, Math.round(progress * 100)))
+          if (pct !== lastPct) {
+            lastPct = pct
+            onProgress(pct / 100)
+          }
+        }
+      }
+      await conv.execute()
+      // Dispose before renaming/pruning so source & output handles are closed.
+      input.dispose()
+      input = null
+      await fh.close().catch(() => {})
+      fh = null
+    }
     const st = await fs.stat(tmp).catch(() => null)
     if (!st?.isFile() || st.size === 0) return null
     await renameWithRetry(tmp, dest)
@@ -80,6 +124,7 @@ async function buildRemux(filePath: string, dest: string, cacheDir: string): Pro
     return null
   } finally {
     input?.dispose()
+    await fh?.close().catch(() => {})
     await fs.rm(tmp, { force: true }).catch(() => {})
   }
 }

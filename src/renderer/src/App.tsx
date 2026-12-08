@@ -131,6 +131,34 @@ export function App(): JSX.Element {
     return () => window.removeEventListener('snipp-preview-error', on)
   }, [showToast])
 
+  // Large .ts recordings remux on first access: show progress if it takes more than a moment.
+  useEffect(() => {
+    if (!api?.onTsRemuxProgress) return
+    const toasts = new Map<string, { id?: number; startedAt: number }>()
+    return api.onTsRemuxProgress((p) => {
+      if (p.done) {
+        const entry = toasts.get(p.path)
+        toasts.delete(p.path)
+        if (entry?.id !== undefined) dismissToast(entry.id)
+        return
+      }
+      const now = performance.now()
+      let entry = toasts.get(p.path)
+      if (!entry) {
+        entry = { startedAt: now }
+        toasts.set(p.path, entry)
+      }
+      if (entry.id === undefined && now - entry.startedAt < 250) return
+      const pct = Math.max(0, Math.min(99, Math.round(p.progress * 100)))
+      entry.id = notify({
+        id: entry.id,
+        text: t('media.ts.preparing', { name: p.name, n: pct }),
+        kind: 'info',
+        timeout: 0
+      })
+    })
+  }, [])
+
   const ingest = useCallback(
     ({ assets, errors }: ImportResult): Asset[] => {
       let added: Asset[] = []

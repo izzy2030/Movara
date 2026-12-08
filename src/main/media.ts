@@ -4,7 +4,7 @@
 // folder, code films (registry, watches), the media:// protocol, and finding a
 // project's media again. Moved out of src/main/index.ts in SnippStudio phase 2B
 // (no change).
-import { app, type WebContents } from 'electron'
+import { app, BrowserWindow, type WebContents } from 'electron'
 import { askTrust, filmMayRun, isFilmFolder } from './film-trust'
 import { createReadStream, promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -13,7 +13,7 @@ import { isLocalFilePath } from './security'
 import { corsHeaders } from './network'
 import { scanMediaTree } from './media-scan'
 import { FilmRegistry, registerFilm, type CodeFilmInfo } from './codefilm'
-import { allowedMediaPaths, normalize, MEDIA_EXTENSIONS, MIME, pathToMediaUrl, mediaUrlToPath } from './state'
+import { allowedMediaPaths, editorWindows, normalize, MEDIA_EXTENSIONS, MIME, pathToMediaUrl, mediaUrlToPath } from './state'
 import { locateMedia } from './project-media'
 import { keepVersions } from './codefilm-versions'
 import { foldKey } from './platform-path'
@@ -90,6 +90,29 @@ export async function codeFilmAt(raw: unknown): Promise<CodeFilmInfo | null> {
 /** Film folders each window watches (webContents id → film id → stop). */
 export const filmWatches = new Map<number, Map<string, () => void>>()
 
+const tsProgressThrottle = new Map<string, { at: number; pct: number }>()
+
+function notifyTsProgress(filePath: string, fraction: number, done = false): void {
+  const key = foldKey(filePath)
+  const pct = Math.min(100, Math.max(0, Math.round(fraction * 100)))
+  if (done) {
+    if (!tsProgressThrottle.has(key)) return
+    tsProgressThrottle.delete(key)
+  } else {
+    const prev = tsProgressThrottle.get(key)
+    const now = Date.now()
+    if (prev && prev.pct === pct && now - prev.at < 200) return
+    if (prev && now - prev.at < 150 && pct < 99) return
+    tsProgressThrottle.set(key, { at: now, pct })
+  }
+  const payload = { name: path.basename(filePath), path: filePath, progress: done ? 1 : pct / 100, done }
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && editorWindows.has(win.webContents.id)) {
+      win.webContents.send('media:ts-progress', payload)
+    }
+  }
+}
+
 // media:// answers are CORS-readable by the editor's origin only (network.ts
 // corsHeaders; phase 5a, decision 5).
 export async function serveMedia(request: Request, origin = 'file://'): Promise<Response> {
@@ -112,7 +135,14 @@ export async function serveMedia(request: Request, origin = 'file://'): Promise<
   const ext = path.extname(filePath).toLowerCase()
   let mime = MIME[ext] ?? 'application/octet-stream'
   if (ext === '.ts') {
-    const remuxPath = await remuxedMp4ForTs(filePath, stat.size, stat.mtimeMs, path.join(app.getPath('userData'), TS_REMUX_DIR))
+    const remuxPath = await remuxedMp4ForTs(
+      filePath,
+      stat.size,
+      stat.mtimeMs,
+      path.join(app.getPath('userData'), TS_REMUX_DIR),
+      (fraction) => notifyTsProgress(filePath, fraction)
+    )
+    notifyTsProgress(filePath, 1, true)
     const remuxStat = remuxPath ? await fs.stat(remuxPath).catch(() => null) : null
     if (remuxPath && remuxStat?.isFile() && remuxStat.size > 0) {
       servePath = remuxPath

@@ -518,6 +518,7 @@ export const STRINGS_3C = {
   'app.import.one': { en: 'Imported {n} file.', tr: '{n} dosya içe aktarıldı.' },
   'app.import.many': { en: 'Imported {n} files.', tr: '{n} dosya içe aktarıldı.' },
   'app.import.skipped': { en: '{n} already in the project.', tr: '{n} tanesi zaten projede.' },
+  'media.ts.preparing': { en: 'Preparing {name}… {n}%', tr: '{name} hazırlanıyor… %{n}' },
   'app.placed.one': { en: 'Placed {n} clip at {at} s.', tr: '{at} sn’ye {n} klip kondu.' },
   'app.placed.many': { en: 'Placed {n} clips at {at} s.', tr: '{at} sn’ye {n} klip kondu.' },
   'app.placed.reused': { en: '{n} already in the project, placed again.', tr: '{n} tanesi zaten projedeydi, yeniden kondu.' },
