@@ -225,3 +225,39 @@ test('fastRemuxTsToMp4 normalizes large non-zero PTS offsets and reports monoton
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('remuxedMp4ForTs pins session files against cache pruning and resyncs mid-stream glitches', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'movara-ts-pin-'))
+  try {
+    const base = Buffer.from(TINY_TS_BASE64, 'base64')
+    const ts1 = path.join(dir, 'one.ts')
+    const ts2 = path.join(dir, 'two.ts')
+    const cacheDir = path.join(dir, 'cache')
+
+    // Inject a 7-byte sync glitch mid-stream (after initial metadata/GOP) to verify fastRemuxTsToMp4 resyncs instead of falling back.
+    const glitch = Buffer.concat([
+      shiftTsPts(base, 1000),
+      shiftTsPts(base, 28000),
+      Buffer.from('GLITCH!'),
+      shiftTsPts(base, 55000)
+    ])
+    writeFileSync(ts1, glitch)
+    writeFileSync(ts2, shiftTsPts(base, 2000))
+    const st1 = statSync(ts1)
+    const st2 = statSync(ts2)
+
+    const p1 = await remuxedMp4ForTs(ts1, st1.size, st1.mtimeMs, cacheDir)
+    const p2 = await remuxedMp4ForTs(ts2, st2.size, st2.mtimeMs, cacheDir)
+    assert.ok(p1 && p2)
+
+    // Even with a 1-byte limit, session-pinned MP4s must stay on disk so timeline drops never re-remux.
+    await pruneRemuxCache(cacheDir, p2, 1)
+    assert.equal(statSync(p1).isFile(), true)
+    assert.equal(statSync(p2).isFile(), true)
+
+    const outDirect = path.join(dir, 'direct.mp4')
+    assert.equal(await fastRemuxTsToMp4(ts1, outDirect, st1.size), 'ok')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

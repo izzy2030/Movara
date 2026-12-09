@@ -20,6 +20,22 @@ const progress = new Map<string, number>()
 const MAX_BYTES = 200 * 1024 * 1024
 let heldBytes = 0
 
+const PEAK_CONCURRENCY = 2
+let peakActive = 0
+const peakWaiters: (() => void)[] = []
+async function withPeakSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (peakActive >= PEAK_CONCURRENCY) {
+    await new Promise<void>((resolve) => peakWaiters.push(resolve))
+  }
+  peakActive++
+  try {
+    return await fn()
+  } finally {
+    peakActive--
+    peakWaiters.shift()?.()
+  }
+}
+
 const useVersion = create<{ v: number }>(() => ({ v: 0 }))
 const bump = (): void => useVersion.setState((s) => ({ v: s.v + 1 }))
 
@@ -83,13 +99,15 @@ export function usePeaks(asset: Asset | undefined): PeakPyramid | 'loading' | nu
       return true
     })().then((hit) => {
       if (hit) return
-      void computePeakPyramid(asset, (soFar, fraction) => {
-      // Show the waveform filling in as the file is read instead of leaving the
-      // clip blank until the whole thing has been decoded.
-      partial.set(key, soFar)
-      progress.set(key, fraction)
-      bump()
-    })
+      void withPeakSlot(() =>
+        computePeakPyramid(asset, (soFar, fraction) => {
+          // Show the waveform filling in as the file is read instead of leaving the
+          // clip blank until the whole thing has been decoded.
+          partial.set(key, soFar)
+          progress.set(key, fraction)
+          bump()
+        })
+      )
         .then((pyramid) => {
           if (!pyramid) throw new Error('no audio')
           partial.delete(key)

@@ -152,6 +152,22 @@ export async function probeMedia(base: { url: string; name: string; path?: strin
   }
 }
 
+const FILMSTRIP_CONCURRENCY = 2
+let filmstripActive = 0
+const filmstripWaiters: (() => void)[] = []
+async function withFilmstripSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (filmstripActive >= FILMSTRIP_CONCURRENCY) {
+    await new Promise<void>((resolve) => filmstripWaiters.push(resolve))
+  }
+  filmstripActive++
+  try {
+    return await fn()
+  } finally {
+    filmstripActive--
+    filmstripWaiters.shift()?.()
+  }
+}
+
 /**
  * Builds a horizontal filmstrip: N frames sampled evenly across the whole
  * asset, drawn edge-to-edge into one wide image. The timeline clip maps its
@@ -212,45 +228,47 @@ export async function computeFilmstrip(
       }
     }
 
-    const sink = await getVideoSink(asset, cellW)
-    if (!sink) return
+    await withFilmstripSlot(async () => {
+      const sink = await getVideoSink(asset, cellW)
+      if (!sink) return
 
-    // 2) Decode in a coarse-to-fine order (halves, then quarters, …) so the
-    //    strip becomes representative early instead of only being right once the
-    //    left-to-right pass reaches the end.
-    const order: number[] = []
-    for (let step = cols; step >= 1; step = Math.floor(step / 2)) {
-      for (let i = 0; i < cols; i += step) if (!order.includes(i)) order.push(i)
-      if (step === 1) break
-    }
-    for (let i = 0; i < cols; i++) if (!order.includes(i)) order.push(i)
-
-    let lastPublish = performance.now()
-    for (const i of order) {
-      const t = ((i + 0.5) / cols) * asset.duration
-      const wrapped = await sink.getCanvas(Math.max(0, Math.min(asset.duration - 0.05, t))).catch(() => null)
-      if (!wrapped) continue
-      const fw = wrapped.canvas.width
-      const fh = wrapped.canvas.height
-      const scale = Math.max(cellW / fw, cellH / fh)
-      const dw = fw * scale
-      const dh = fh * scale
-      // (A video with alpha: a checker under its cell; phase 5b.)
-      if (asset.alpha) drawChecker(ctx, i * cellW, 0, cellW, cellH)
-      ctx.drawImage(wrapped.canvas, (cellW - dw) / 2 + i * cellW, (cellH - dh) / 2, dw, dh)
-      // Re-encoding the whole strip is not free, so refresh a few times a
-      // second rather than after every frame.
-      if (performance.now() - lastPublish > 350) {
-        lastPublish = performance.now()
-        publish()
+      // 2) Decode in a coarse-to-fine order (halves, then quarters, …) so the
+      //    strip becomes representative early instead of only being right once the
+      //    left-to-right pass reaches the end.
+      const order: number[] = []
+      for (let step = cols; step >= 1; step = Math.floor(step / 2)) {
+        for (let i = 0; i < cols; i += step) if (!order.includes(i)) order.push(i)
+        if (step === 1) break
       }
-    }
-    publish()
-    // Keep it for next time (cheap: one small JPEG per file).
-    if (api && asset.path) {
-      const payload = `${cols}|${strip.toDataURL('image/jpeg', 0.55)}`
-      void api.analysisPut(asset.path, 'strip', new TextEncoder().encode(payload)).catch(() => {})
-    }
+      for (let i = 0; i < cols; i++) if (!order.includes(i)) order.push(i)
+
+      let lastPublish = performance.now()
+      for (const i of order) {
+        const t = ((i + 0.5) / cols) * asset.duration
+        const wrapped = await sink.getCanvas(Math.max(0, Math.min(asset.duration - 0.05, t))).catch(() => null)
+        if (!wrapped) continue
+        const fw = wrapped.canvas.width
+        const fh = wrapped.canvas.height
+        const scale = Math.max(cellW / fw, cellH / fh)
+        const dw = fw * scale
+        const dh = fh * scale
+        // (A video with alpha: a checker under its cell; phase 5b.)
+        if (asset.alpha) drawChecker(ctx, i * cellW, 0, cellW, cellH)
+        ctx.drawImage(wrapped.canvas, (cellW - dw) / 2 + i * cellW, (cellH - dh) / 2, dw, dh)
+        // Re-encoding the whole strip is not free, so refresh a few times a
+        // second rather than after every frame.
+        if (performance.now() - lastPublish > 350) {
+          lastPublish = performance.now()
+          publish()
+        }
+      }
+      publish()
+      // Keep it for next time (cheap: one small JPEG per file).
+      if (api && asset.path) {
+        const payload = `${cols}|${strip.toDataURL('image/jpeg', 0.55)}`
+        void api.analysisPut(asset.path, 'strip', new TextEncoder().encode(payload)).catch(() => {})
+      }
+    })
   } catch {
     /* non-fatal: the plain thumbnail still shows */
   }

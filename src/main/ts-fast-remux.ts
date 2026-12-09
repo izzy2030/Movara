@@ -23,7 +23,7 @@ import { promises as fs } from 'node:fs'
 
 const TIMESCALE = 90000
 const TS_PACKET_SIZE = 188
-const READ_CHUNK_BYTES = 4 * 1024 * 1024
+const READ_CHUNK_BYTES = 8 * 1024 * 1024
 const REORDER_WINDOW = 16
 
 const AAC_SAMPLE_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
@@ -494,76 +494,112 @@ export async function fastRemuxTsToMp4(
       codec: 'avc' | 'hevc'
       decoderConfig: NonNullable<Awaited<ReturnType<InputVideoTrack['getDecoderConfig']>>>
     } | null = null
-    let audioInfo: {
+    const audioInfos: {
       pid: number
       codec: 'aac' | 'mp3'
       decoderConfig: NonNullable<Awaited<ReturnType<InputAudioTrack['getDecoderConfig']>>>
-    } | null = null
+    }[] = []
 
     for (const tr of tracks) {
       const codec = await tr.getCodec()
-      if (!codec) return 'fallback'
+      if (!codec) continue
       if (tr.isVideoTrack()) {
-        if (videoInfo || (codec !== 'avc' && codec !== 'hevc')) return 'fallback'
+        if (videoInfo) continue
+        if (codec !== 'avc' && codec !== 'hevc') return 'fallback'
         const cfg = await tr.getDecoderConfig()
         if (!cfg) return 'fallback'
         videoInfo = { pid: tr.id, codec, decoderConfig: cfg }
       } else if (tr.isAudioTrack()) {
-        if (audioInfo || (codec !== 'aac' && codec !== 'mp3')) return 'fallback'
+        if (codec !== 'aac' && codec !== 'mp3') return 'fallback'
         const cfg = await tr.getDecoderConfig()
         if (!cfg) return 'fallback'
-        audioInfo = { pid: tr.id, codec, decoderConfig: cfg }
+        audioInfos.push({ pid: tr.id, codec, decoderConfig: cfg })
       }
     }
     input.dispose()
     input = null
 
-    if (!videoInfo && !audioInfo) return 'fallback'
+    if (!videoInfo && audioInfos.length === 0) return 'fallback'
 
     // Detect TS packet offset & stride from head
-    const head = Buffer.allocUnsafe(Math.min(512, fileSize))
+    const head = Buffer.allocUnsafe(Math.min(2048, fileSize))
     const headRead = await fh.read(head, 0, head.length, 0)
     if (headRead.bytesRead < TS_PACKET_SIZE + 1) return 'fallback'
     let packetOffset = 0
     let packetStride = TS_PACKET_SIZE
-    if (head[0] === 0x47 && head[TS_PACKET_SIZE] === 0x47) {
-      packetOffset = 0
-      packetStride = TS_PACKET_SIZE
-    } else if (head.length > TS_PACKET_SIZE + 16 && head[0] === 0x47 && head[TS_PACKET_SIZE + 16] === 0x47) {
-      packetOffset = 0
-      packetStride = TS_PACKET_SIZE + 16
-    } else if (head.length > 4 + TS_PACKET_SIZE + 4 && head[4] === 0x47 && head[4 + TS_PACKET_SIZE + 4] === 0x47) {
-      packetOffset = 4
-      packetStride = TS_PACKET_SIZE + 4
-    } else {
-      return 'fallback'
+    const findStride = (): boolean => {
+      for (let s = 0; s + TS_PACKET_SIZE + 16 < headRead.bytesRead; s++) {
+        if (head[s] === 0x47 && head[s + TS_PACKET_SIZE] === 0x47) {
+          packetOffset = 0
+          packetStride = TS_PACKET_SIZE
+          return true
+        }
+        if (s + TS_PACKET_SIZE + 16 < headRead.bytesRead && head[s] === 0x47 && head[s + TS_PACKET_SIZE + 16] === 0x47) {
+          packetOffset = 0
+          packetStride = TS_PACKET_SIZE + 16
+          return true
+        }
+        if (s >= 4 && s + TS_PACKET_SIZE + 4 < headRead.bytesRead && head[s] === 0x47 && head[s + TS_PACKET_SIZE + 4] === 0x47) {
+          packetOffset = 4
+          packetStride = TS_PACKET_SIZE + 4
+          return true
+        }
+      }
+      return false
     }
+    if (!findStride()) return 'fallback'
 
     output = new Output({
       format: new Mp4OutputFormat({ fastStart: false }),
       target: new FilePathTarget(outTmpPath)
     })
     const videoSource = videoInfo ? new EncodedVideoPacketSource(videoInfo.codec as VideoCodec) : null
-    const audioSource = audioInfo ? new EncodedAudioPacketSource(audioInfo.codec as AudioCodec) : null
     if (videoSource) output.addVideoTrack(videoSource)
-    if (audioSource) output.addAudioTrack(audioSource)
+
+    interface AudioRuntime {
+      pid: number
+      decoderConfig: NonNullable<Awaited<ReturnType<InputAudioTrack['getDecoderConfig']>>>
+      source: EncodedAudioPacketSource
+      parser: AudioEsParser
+      pes: GrowBuffer
+      pesActive: boolean
+      pre: PendingAudio[]
+      sentMeta: boolean
+      lastTs: number
+    }
+    const audioRuntimes: AudioRuntime[] = []
+    const audioByPid = new Map<number, AudioRuntime>()
+    for (const info of audioInfos) {
+      const source = new EncodedAudioPacketSource(info.codec as AudioCodec)
+      output.addAudioTrack(source)
+      const rt: AudioRuntime = {
+        pid: info.pid,
+        decoderConfig: info.decoderConfig,
+        source,
+        parser: new AudioEsParser(info.codec),
+        pes: new GrowBuffer(16384),
+        pesActive: false,
+        pre: [],
+        sentMeta: false,
+        lastTs: 0
+      }
+      audioRuntimes.push(rt)
+      audioByPid.set(info.pid, rt)
+    }
     await output.start()
 
     const vParser = videoInfo ? new VideoEsParser(videoInfo.codec) : null
-    const aParser = audioInfo ? new AudioEsParser(audioInfo.codec) : null
     const vPes = new GrowBuffer(65536)
-    const aPes = new GrowBuffer(16384)
     let vPesActive = false
-    let aPesActive = false
 
     // Timestamp baseline + B-frame reorder buffer for accurate video durations
     let basePtsSec: number | null = null
     let seenVideoKey = !videoInfo
     const preVideo: PendingVideo[] = []
-    const preAudio: PendingAudio[] = []
     let sentVideoMeta = false
-    let sentAudioMeta = false
     let lastVideoDuration = 1 / 30
+    let maxVideoTs = 0
+    let maxVideoTsBeforeLastKey: number | null = null
 
     const decodeQueue: PendingVideo[] = []
     const presQueue: PendingVideo[] = []
@@ -571,14 +607,21 @@ export async function fastRemuxTsToMp4(
 
     const emitVideo = async (frame: PendingVideo, durationSec: number): Promise<void> => {
       if (!videoSource || !videoInfo) return
-      const ts = frame.ptsSec - (basePtsSec ?? 0)
+      let ts = frame.ptsSec - (basePtsSec ?? 0)
       if (ts < 0) return
-      const pkt = new EncodedPacket(frame.data, frame.isKey ? 'key' : 'delta', ts, Math.max(0, durationSec))
       if (!sentVideoMeta) {
         sentVideoMeta = true
-        await videoSource.add(pkt, { decoderConfig: videoInfo.decoderConfig })
+        maxVideoTs = ts
+        await videoSource.add(new EncodedPacket(frame.data, frame.isKey ? 'key' : 'delta', ts, Math.max(0, durationSec)), {
+          decoderConfig: videoInfo.decoderConfig
+        })
       } else {
-        await videoSource.add(pkt)
+        if (frame.isKey) maxVideoTsBeforeLastKey = maxVideoTs
+        if (maxVideoTsBeforeLastKey !== null && ts < maxVideoTsBeforeLastKey) {
+          ts = maxVideoTsBeforeLastKey
+        }
+        maxVideoTs = Math.max(maxVideoTs, ts)
+        await videoSource.add(new EncodedPacket(frame.data, frame.isKey ? 'key' : 'delta', ts, Math.max(0, durationSec)))
       }
     }
 
@@ -612,16 +655,20 @@ export async function fastRemuxTsToMp4(
       }
     }
 
-    const emitAudio = async (frame: PendingAudio): Promise<void> => {
-      if (!audioSource || !audioInfo) return
-      const ts = frame.ptsSec - (basePtsSec ?? 0)
+    const emitAudio = async (rt: AudioRuntime, frame: PendingAudio): Promise<void> => {
+      let ts = frame.ptsSec - (basePtsSec ?? 0)
       if (ts < 0) return
+      if (rt.sentMeta && ts < rt.lastTs) {
+        // Clamp minor PES jitter so IsobmffMuxer doesn't reject the whole stream.
+        ts = rt.lastTs
+      }
+      rt.lastTs = ts
       const pkt = new EncodedPacket(frame.data, 'key', ts, frame.durationSec)
-      if (!sentAudioMeta) {
-        sentAudioMeta = true
-        await audioSource.add(pkt, { decoderConfig: audioInfo.decoderConfig })
+      if (!rt.sentMeta) {
+        rt.sentMeta = true
+        await rt.source.add(pkt, { decoderConfig: rt.decoderConfig })
       } else {
-        await audioSource.add(pkt)
+        await rt.source.add(pkt)
       }
     }
 
@@ -630,17 +677,21 @@ export async function fastRemuxTsToMp4(
       if (!force) {
         if (!seenVideoKey) return
         if (videoInfo && preVideo.length < REORDER_WINDOW) return
-        if (audioInfo && preAudio.length === 0) return
+        if (audioRuntimes.some((rt) => rt.pre.length === 0)) return
       }
       let minPts = Infinity
       for (const vf of preVideo) if (vf.ptsSec < minPts) minPts = vf.ptsSec
-      for (const af of preAudio) if (af.ptsSec < minPts) minPts = af.ptsSec
+      for (const rt of audioRuntimes) {
+        for (const af of rt.pre) if (af.ptsSec < minPts) minPts = af.ptsSec
+      }
       if (!Number.isFinite(minPts)) return
       basePtsSec = minPts
       for (const vf of preVideo) await pushVideoToReorder(vf)
       preVideo.length = 0
-      for (const af of preAudio) await emitAudio(af)
-      preAudio.length = 0
+      for (const rt of audioRuntimes) {
+        for (const af of rt.pre) await emitAudio(rt, af)
+        rt.pre.length = 0
+      }
     }
 
     const handleVideoFrames = async (frames: PendingVideo[]): Promise<void> => {
@@ -658,13 +709,13 @@ export async function fastRemuxTsToMp4(
       }
     }
 
-    const handleAudioFrames = async (frames: PendingAudio[]): Promise<void> => {
+    const handleAudioFrames = async (rt: AudioRuntime, frames: PendingAudio[]): Promise<void> => {
       for (const f of frames) {
         if (basePtsSec === null) {
-          preAudio.push(f)
+          rt.pre.push(f)
           await tryStartOrFlush()
         } else {
-          await emitAudio(f)
+          await emitAudio(rt, f)
         }
       }
     }
@@ -679,14 +730,14 @@ export async function fastRemuxTsToMp4(
       if (frames.length > 0) await handleVideoFrames(frames)
     }
 
-    const flushAudioPes = async (): Promise<void> => {
-      if (!aPesActive || !aParser || aPes.len === 0) { aPes.len = 0; aPesActive = false; return }
-      const parsed = parsePesPacket(aPes.buf, aPes.len)
-      aPes.len = 0
-      aPesActive = false
+    const flushAudioPes = async (rt: AudioRuntime): Promise<void> => {
+      if (!rt.pesActive || rt.pes.len === 0) { rt.pes.len = 0; rt.pesActive = false; return }
+      const parsed = parsePesPacket(rt.pes.buf, rt.pes.len)
+      rt.pes.len = 0
+      rt.pesActive = false
       if (!parsed) return
-      const frames = aParser.pushPes(aPes.buf, parsed.payloadStart, parsed.payloadEnd, parsed.ptsSec)
-      if (frames.length > 0) await handleAudioFrames(frames)
+      const frames = rt.parser.pushPes(rt.pes.buf, parsed.payloadStart, parsed.payloadEnd, parsed.ptsSec)
+      if (frames.length > 0) await handleAudioFrames(rt, frames)
     }
 
     let vPesRandomAccess = false
@@ -696,7 +747,6 @@ export async function fastRemuxTsToMp4(
     let lastReportedPct = -1
 
     const vPid = videoInfo?.pid ?? -1
-    const aPid = audioInfo?.pid ?? -1
 
     while (fileOff < fileSize) {
       const toRead = Math.min(READ_CHUNK_BYTES, fileSize - fileOff)
@@ -709,12 +759,22 @@ export async function fastRemuxTsToMp4(
       while (pos + packetStride <= total) {
         const pktStart = pos + packetOffset
         if (readBuf[pktStart] !== 0x47) {
-          await output.cancel().catch(() => {})
-          return 'fallback'
+          // Resync on dropped/corrupt TS bytes instead of aborting the fast pass.
+          let synced = -1
+          for (let scan = pos + 1; scan + packetStride + packetOffset + packetStride <= total; scan++) {
+            if (readBuf[scan + packetOffset] === 0x47 && readBuf[scan + packetStride + packetOffset] === 0x47) {
+              synced = scan
+              break
+            }
+          }
+          if (synced === -1) break
+          pos = synced
+          continue
         }
         const b1 = readBuf[pktStart + 1]
         const pid = ((b1 & 0x1f) << 8) | readBuf[pktStart + 2]
-        if (pid === vPid || pid === aPid) {
+        const audioRt = audioByPid.get(pid)
+        if (pid === vPid || audioRt) {
           const pusi = (b1 & 0x40) !== 0
           const afc = (readBuf[pktStart + 3] >> 4) & 0x03
           let payloadOff = pktStart + 4
@@ -736,12 +796,12 @@ export async function fastRemuxTsToMp4(
               vPesRandomAccess = rai
             }
             if (vPesActive && hasPayload) vPes.append(readBuf, payloadOff, payloadEnd)
-          } else {
+          } else if (audioRt) {
             if (pusi) {
-              await flushAudioPes()
-              aPesActive = true
+              await flushAudioPes(audioRt)
+              audioRt.pesActive = true
             }
-            if (aPesActive && hasPayload) aPes.append(readBuf, payloadOff, payloadEnd)
+            if (audioRt.pesActive && hasPayload) audioRt.pes.append(readBuf, payloadOff, payloadEnd)
           }
         }
         pos += packetStride
@@ -760,19 +820,20 @@ export async function fastRemuxTsToMp4(
     }
 
     await flushVideoPes()
-    await flushAudioPes()
+    for (const rt of audioRuntimes) await flushAudioPes(rt)
     if (vParser) {
       const tailV = vParser.flush()
       if (tailV.length > 0) await handleVideoFrames(tailV)
     }
-    if (aParser) {
-      const tailA = aParser.flush()
-      if (tailA.length > 0) await handleAudioFrames(tailA)
+    for (const rt of audioRuntimes) {
+      const tailA = rt.parser.flush()
+      if (tailA.length > 0) await handleAudioFrames(rt, tailA)
     }
 
     // If the file is shorter than REORDER_WINDOW frames or lacked audio, flush baseline now.
     if (basePtsSec === null) {
-      if ((videoInfo && !seenVideoKey) || (preVideo.length === 0 && preAudio.length === 0)) {
+      const anyAudio = audioRuntimes.some((rt) => rt.pre.length > 0)
+      if ((videoInfo && !seenVideoKey) || (preVideo.length === 0 && !anyAudio)) {
         await output.cancel().catch(() => {})
         return 'fallback'
       }
@@ -801,7 +862,7 @@ export async function fastRemuxTsToMp4(
     }
 
     videoSource?.close()
-    audioSource?.close()
+    for (const rt of audioRuntimes) rt.source.close()
     await output.finalize()
     onProgress?.(1)
     return 'ok'

@@ -14,11 +14,20 @@ import { renameWithRetry, tempPathFor } from './safe-write'
 import { createBufferedFileSource, fastRemuxTsToMp4 } from './ts-fast-remux'
 
 export const TS_REMUX_DIR = 'ts-remux'
-export const TS_REMUX_MAX_BYTES = 2 * 1024 * 1024 * 1024
+export const TS_REMUX_MAX_BYTES = 16 * 1024 * 1024 * 1024
 
 const inFlight = new Map<string, Promise<string | null>>()
 const progressListeners = new Map<string, Set<(fraction: number) => void>>()
+/** Remuxed files used or built in this session are never pruned mid-session. */
+const sessionPinned = new Set<string>()
+let remuxQueue: Promise<unknown> = Promise.resolve()
 let pruning = false
+
+function enqueueRemux<T>(fn: () => Promise<T>): Promise<T> {
+  const next = remuxQueue.then(fn, fn)
+  remuxQueue = next.catch(() => {})
+  return next
+}
 
 /** Deterministic cache path for a remuxed `.ts` source file (keyed by path, size, mtime). */
 export function remuxCachePath(filePath: string, size: number, mtimeMs: number, cacheDir: string): string {
@@ -43,6 +52,7 @@ export async function remuxedMp4ForTs(
   const dest = remuxCachePath(filePath, size, mtimeMs, cacheDir)
   const existing = await fs.stat(dest).catch(() => null)
   if (existing?.isFile() && existing.size > 0) {
+    sessionPinned.add(dest)
     const now = new Date()
     void fs.utimes(dest, now, now).catch(() => {})
     return dest
@@ -64,7 +74,8 @@ export async function remuxedMp4ForTs(
       if (!set) return
       for (const fn of set) fn(fraction)
     }
-    pending = buildRemux(filePath, dest, cacheDir, size, emit).finally(() => {
+    // Serialize distinct .ts remuxes so a batch on a mechanical drive reads sequentially.
+    pending = enqueueRemux(() => buildRemux(filePath, dest, cacheDir, size, emit)).finally(() => {
       inFlight.delete(dest)
       progressListeners.delete(dest)
     })
@@ -89,6 +100,7 @@ async function buildRemux(
   try {
     const fast = await fastRemuxTsToMp4(filePath, tmp, fileSize, onProgress)
     if (fast === 'fallback') {
+      console.warn('[ts-remux] fast path fell back to mediabunny Conversion for', path.basename(filePath))
       await fs.rm(tmp, { force: true }).catch(() => {})
       fh = await fs.open(filePath, 'r')
       input = new Input({ formats: ALL_FORMATS, source: createBufferedFileSource(fh, fileSize) })
@@ -118,6 +130,7 @@ async function buildRemux(
     const st = await fs.stat(tmp).catch(() => null)
     if (!st?.isFile() || st.size === 0) return null
     await renameWithRetry(tmp, dest)
+    sessionPinned.add(dest)
     void pruneRemuxCache(cacheDir, dest)
     return dest
   } catch {
@@ -153,7 +166,7 @@ export async function pruneRemuxCache(
     files.sort((a, b) => a.mtime - b.mtime)
     for (const f of files) {
       if (total <= maxBytes) break
-      if (keepPath && f.full === keepPath) continue
+      if ((keepPath && f.full === keepPath) || sessionPinned.has(f.full)) continue
       await fs.rm(f.full, { force: true }).catch(() => {})
       total -= f.size
     }
