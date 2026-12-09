@@ -224,8 +224,15 @@ export function ProjectTab(): JSX.Element {
         />
       </Field>
       <Field label={t('insp.project.fps')}>
-        {/* 25 / 50 and the exact NTSC rates (phase Ç3a, decision 4). */}
-        <Select value={String(settings.fps)} options={FRAME_RATES.map((f) => ({ value: String(f), label: t('export.fps.option', { fps: localNum(fpsLabel(f)) }) }))} onChange={(v) => setSettings({ fps: Number(v) })} />
+        {/* 25 / 50 and the exact NTSC rates (phase Ç3a, decision 4); custom source rate shown if active. */}
+        <Select
+          value={String(settings.fps)}
+          options={(FRAME_RATES.some((f) => Math.abs(f - settings.fps) < 1e-6) ? FRAME_RATES : [...FRAME_RATES, settings.fps].sort((a, b) => a - b)).map((f) => ({
+            value: String(f),
+            label: t('export.fps.option', { fps: localNum(fpsLabel(f)) })
+          }))}
+          onChange={(v) => setSettings({ fps: Number(v) })}
+        />
       </Field>
     </Section>
     <Section id="Look" icon="palette" title={t('look.title')} data-section="look">

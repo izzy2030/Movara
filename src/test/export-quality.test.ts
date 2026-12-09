@@ -12,6 +12,7 @@ import {
   QUALITY_HIGH_FACTOR,
   QUALITY_STANDARD,
   recommendedBitrate,
+  sourceVideoFps,
   sourceVideoSize,
   videoBitrateOf
 } from '../renderer/src/export/quality'
@@ -178,4 +179,50 @@ test('upscaling detection and bitrate floors/recommendations match 720p30 and 10
 test('hardwareAccelerationFor maps checkbox preference to WebCodecs hardwareAcceleration', () => {
   assert.equal(hardwareAccelerationFor('auto'), 'prefer-hardware')
   assert.equal(hardwareAccelerationFor('software'), 'prefer-software')
+})
+
+test('sourceVideoFps detects active clip FPS (including 23fps / jittered 23.976fps) and overrides stale projectFps on export', () => {
+  const NTSC_FILM = 24000 / 1001
+  // Active visible clip wins over hidden/disabled/bin clips; minor jitter snaps to 23.976.
+  const project = {
+    tracks: [
+      { kind: 'video', hidden: true, clipIds: ['cHidden'] },
+      { kind: 'video', hidden: false, clipIds: ['cDisabled', 'cMain'] }
+    ],
+    clips: {
+      cHidden: { assetId: 'v60', disabled: false },
+      cDisabled: { assetId: 'v60', disabled: true },
+      cMain: { assetId: 'v23', disabled: false }
+    },
+    assets: [videoAsset('v60', 1920, 1080, 60), videoAsset('v23', 1920, 1080, 23.95)]
+  }
+  assert.equal(sourceVideoFps(project), NTSC_FILM)
+
+  // Falls back to bin assets when timeline has no active video clips; whole 23 fps is preserved.
+  const binOnly = {
+    tracks: [{ kind: 'video', hidden: false, clipIds: [] }],
+    clips: {},
+    assets: [videoAsset('v23whole', 1280, 720, 23)]
+  }
+  assert.equal(sourceVideoFps(binOnly), 23)
+
+  // initialExportDefaults adopts detected sourceFps even when project settings were left at 30fps.
+  const exported = initialExportDefaults({
+    hasVideo: true,
+    forSegments: false,
+    shortsMode: false,
+    vertical: false,
+    width: 1920,
+    height: 1080,
+    projectFps: 30,
+    sourceFps: sourceVideoFps(binOnly),
+    keptPreset: 'custom',
+    keptTarget: 'landscape',
+    keptScale: 1,
+    keptFps: 30,
+    keptYoutube: '0',
+    keptMbps: null
+  })
+  assert.equal(exported.fps, 23)
+  assert.equal(exported.resetStoredFps, true)
 })

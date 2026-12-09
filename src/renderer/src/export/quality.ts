@@ -3,6 +3,7 @@
 // The export's picture and sound quality in one place (the craft run, round
 // 5b): the editor's choices (Standard, High, Maximum, a custom bitrate), the
 // films' default, and the 1440p size. Pure: no DOM, so the tests can read it.
+import { detectedRate } from '../timeline/rates'
 
 /** The editor's quality choices: bits per pixel per frame. */
 export const QUALITY_STANDARD = 0.08
@@ -78,32 +79,49 @@ export function recommendedBitrate(width: number, height: number, fps: number): 
   return videoBitrateOf(width, height, fps, QUALITY_HIGH_FACTOR)
 }
 
-/** Highest source video dimensions in the project (from visible enabled video
- *  clips first, falling back to non-missing video assets in the bin). */
-export function sourceVideoSize(project: {
+type SourceProject = {
   tracks: readonly { kind: string; hidden?: boolean; clipIds: readonly string[] }[]
   clips: Record<string, { assetId: string; disabled?: boolean } | undefined>
-  assets: readonly { id: string; kind: string; width?: number; height?: number; missing?: boolean }[]
-}): { width: number; height: number } | null {
+  assets: readonly { id: string; kind: string; width?: number; height?: number; fps?: number; missing?: boolean }[]
+}
+
+function sourcePool<T>(project: SourceProject, pick: (asset: SourceProject['assets'][number]) => T | null): T[] {
   const byId = new Map(project.assets.map((a) => [a.id, a]))
-  const active: { width: number; height: number }[] = []
+  const active: T[] = []
   for (const t of project.tracks) {
     if (t.kind !== 'video' || t.hidden) continue
     for (const id of t.clipIds) {
       const c = project.clips[id]
       if (!c || c.disabled) continue
       const a = byId.get(c.assetId)
-      if (a && a.kind === 'video' && !a.missing && a.width && a.height) active.push({ width: a.width, height: a.height })
+      const val = a && a.kind === 'video' && !a.missing ? pick(a) : null
+      if (val !== null) active.push(val)
     }
   }
-  const pool =
-    active.length > 0
-      ? active
-      : project.assets
-          .filter((a) => a.kind === 'video' && !a.missing && a.width && a.height)
-          .map((a) => ({ width: a.width!, height: a.height! }))
+  if (active.length > 0) return active
+  const bin: T[] = []
+  for (const a of project.assets) {
+    if (a.kind !== 'video' || a.missing) continue
+    const val = pick(a)
+    if (val !== null) bin.push(val)
+  }
+  return bin
+}
+
+/** Highest source video dimensions in the project (from visible enabled video
+ *  clips first, falling back to non-missing video assets in the bin). */
+export function sourceVideoSize(project: SourceProject): { width: number; height: number } | null {
+  const pool = sourcePool(project, (a) => (a.width && a.height ? { width: a.width, height: a.height } : null))
   if (pool.length === 0) return null
   return pool.reduce((best, cur) => (cur.width * cur.height > best.width * best.height ? cur : best))
+}
+
+/** Detected source video frame rate in the project (from visible enabled
+ *  video clips first, falling back to non-missing video assets in the bin). */
+export function sourceVideoFps(project: SourceProject): number | null {
+  const pool = sourcePool(project, (a) => detectedRate(a.fps))
+  if (pool.length === 0) return null
+  return pool.reduce((best, cur) => (cur > best ? cur : best))
 }
 
 /** Whether exporting at `outW × outH` upscales beyond the source video size. */
@@ -241,6 +259,7 @@ export function initialExportDefaults(opts: {
   width: number
   height: number
   projectFps: number
+  sourceFps?: number | null
   keptPreset: string | null
   keptTarget: 'shorts' | 'landscape' | null
   keptScale: number | null
@@ -249,6 +268,10 @@ export function initialExportDefaults(opts: {
   keptMbps: string | null
 }): ExportStartDefaults {
   if (opts.hasVideo) {
+    const defaultFps =
+      opts.sourceFps != null && Number.isFinite(opts.sourceFps) && opts.sourceFps > 0
+        ? opts.sourceFps
+        : opts.projectFps
     const preset: 'yt1080' | 'yt4k' | 'shorts' | 'custom' = opts.forSegments
       ? 'shorts'
       : opts.shortsMode || opts.vertical
@@ -282,10 +305,10 @@ export function initialExportDefaults(opts: {
       preset,
       target,
       resolutionScale,
-      fps: opts.projectFps,
+      fps: defaultFps,
       youtube: preset === 'yt1080' ? true : preset === 'shorts' ? false : opts.keptYoutube !== '0',
       customMbps: opts.keptPreset === 'custom' ? customMbpsAtStart(preset, opts.keptMbps) : 0,
-      resetStoredFps: opts.keptFps !== null && Math.abs(opts.keptFps - opts.projectFps) > 1e-6
+      resetStoredFps: opts.keptFps !== null && Math.abs(opts.keptFps - defaultFps) > 1e-6
     }
   }
   const preset = startPresetOf(opts.keptPreset, {

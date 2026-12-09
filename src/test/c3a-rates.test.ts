@@ -6,7 +6,7 @@
 import './dom-stub'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { FRAME_RATES, firstVideoRate, fpsLabel, frameTime, listedRate, rationalFps, snapFps } from '../renderer/src/timeline/rates'
+import { detectedRate, FRAME_RATES, firstVideoRate, fpsLabel, frameTime, listedRate, rationalFps, snapFps } from '../renderer/src/timeline/rates'
 import { onFrameGrid } from '../renderer/src/timeline/key-grid'
 import { readProjectToOpen, serializeProject } from '../renderer/src/media/projectio'
 import { CONVERSIONS, CURRENT_FORMAT } from '../renderer/src/model/format'
@@ -46,10 +46,16 @@ test('a measured source rate is a listed one only when it is near (29.97 is not 
   assert.equal(listedRate(29.97002), 30000 / 1001)
   assert.equal(listedRate(30), 30)
   assert.equal(listedRate(29.999), 30)
+  assert.equal(listedRate(23.95), 24000 / 1001)
+  assert.equal(listedRate(29.94), 30000 / 1001)
   assert.equal(listedRate(25.0004), 25)
   assert.equal(listedRate(59.94), 60000 / 1001)
+  assert.equal(listedRate(59.85), 60000 / 1001)
   assert.equal(listedRate(27.3), null, 'a variable-rate phone file: the project keeps its rate')
   assert.equal(listedRate(undefined), null)
+  assert.equal(detectedRate(23), 23)
+  assert.equal(detectedRate(23.976), 24000 / 1001)
+  assert.equal(detectedRate(27.3), null)
 })
 
 test('the frame grid is the export\'s own frame time (NTSC exact)', () => {

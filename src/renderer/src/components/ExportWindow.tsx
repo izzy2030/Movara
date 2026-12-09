@@ -36,6 +36,7 @@ import {
   recommendedBitrate,
   resolutionChoices,
   scaleForLines,
+  sourceVideoFps,
   sourceVideoSize,
   videoBitrateOf,
   youtubePresetHolds
@@ -178,6 +179,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   // settings (ignoring stale localStorage FPS / upscaling presets). Only empty
   // projects fall back to yt1080 / localStorage defaults.
   const hasVideo = project.assets.some((a) => a.kind === 'video' && !a.missing)
+  const sourceFps = useMemo(() => sourceVideoFps(project), [project])
   const ytHolds = { yt1080: youtubePresetHolds(1080, pw, ph), yt4k: youtubePresetHolds(2160, pw, ph) }
   const settingsOf = (p: ExportPreset): { target: 'shorts' | 'landscape'; scale: number; youtube: boolean } => {
     if (p === 'shorts') {
@@ -202,10 +204,11 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
       width: pw,
       height: ph,
       projectFps: project.settings.fps,
+      sourceFps,
       keptPreset: remembered(PRESET_KEY),
       keptTarget: keptTargetRaw === 'shorts' || keptTargetRaw === 'landscape' ? keptTargetRaw : null,
       keptScale: Number.isFinite(keptScaleNum) ? keptScaleNum : null,
-      keptFps: Number.isFinite(keptFpsNum) && FRAME_RATES.some((c) => Math.abs(c - keptFpsNum) < 1e-9) ? keptFpsNum : null,
+      keptFps: Number.isFinite(keptFpsNum) && keptFpsNum > 0 ? keptFpsNum : null,
       keptYoutube: remembered(YOUTUBE_KEY),
       keptMbps: remembered(MBPS_KEY)
     })
@@ -219,6 +222,15 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   const [target, setTarget] = useState<'shorts' | 'landscape'>(initialDefaults.target)
   const [resolutionScale, setResolutionScale] = useState(initialDefaults.resolutionScale)
   const [fps, setFps] = useState(initialDefaults.fps)
+  const rateChoices = useMemo(() => {
+    const rates = [...FRAME_RATES]
+    for (const extra of [project.settings.fps, sourceFps, fps]) {
+      if (extra !== null && Number.isFinite(extra) && extra > 0 && !rates.some((r) => Math.abs(r - extra) < 1e-6)) {
+        rates.push(extra)
+      }
+    }
+    return rates.sort((a, b) => a - b)
+  }, [project.settings.fps, sourceFps, fps])
   const [bitrateFactor, setBitrateFactor] = useState(rememberedQualityFactor)
   // (The last one typed comes back with the Custom preset: KLISTE-PLAN.md, item 5.)
   const [customMbps, setCustomMbps] = useState(initialDefaults.customMbps)
@@ -290,7 +302,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     setVideoFormat('mp4')
     setTarget(s.target)
     setResolutionScale(s.scale)
-    setFps(project.settings.fps)
+    setFps(sourceFps ?? project.settings.fps)
     setBitrateFactor(QUALITY_HIGH_FACTOR)
     setCustomMbps(0)
     setVideoNormalize(normalizeByDefault('video', p))
@@ -321,12 +333,13 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   const keyOf = (c: VideoChoice): string => `${c.codec}|${c.width}x${c.height}|${c.fps}|${c.bitrate}${c.software ? '|sw' : ''}`
   const [verdicts, setVerdicts] = useState<Record<string, EncoderVerdict>>({})
   const sizesKey = sizes.map((o) => `${o.w}x${o.h}`).join(',')
+  const ratesKey = rateChoices.map((f) => f.toFixed(4)).join(',')
   useEffect(() => {
     if (!out.video) return
     let live = true
     const choices = [
       videoChoice(codec, outW, outH, fps, bitrateFor(outW, outH, fps), encoderPref),
-      ...sizes.flatMap((o) => FRAME_RATES.map((f) => choiceOf(o.w, o.h, f)))
+      ...sizes.flatMap((o) => rateChoices.map((f) => choiceOf(o.w, o.h, f)))
     ]
     const seen = new Set<string>()
     const queue = choices.filter((c) => {
@@ -354,9 +367,9 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
       live = false
       window.clearTimeout(timer)
     }
-    // (sizesKey stands for sizes; choiceOf reads codec and the quality.)
+    // (sizesKey and ratesKey stand for sizes and rateChoices; choiceOf reads codec and the quality.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sizesKey, codec, bitrateFactor, customMbps, out.video, encoderPref, outW, outH, fps])
+  }, [sizesKey, ratesKey, codec, bitrateFactor, customMbps, out.video, encoderPref, outW, outH, fps])
   const verdictOf = (w: number, h: number, f: number): EncoderVerdict | undefined => verdicts[keyOf(choiceOf(w, h, f))]
   const refusedText = (w: number, h: number, f: number): string =>
     tr('export.encoder.refused', { codec: codec === 'avc' ? 'H.264' : 'VP9', size: `${w} × ${h}`, fps: localNum(fpsLabel(f)), mbps: fmtNum(bitrateFor(w, h, f) / 1e6, 1, true) })
@@ -567,9 +580,12 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     const v = verdictOf(o.w, o.h, fps)
     return { value: String(o.scale), label: sizeName(o) + noteOf(v), disabled: v?.ok === false, hint: v && !v.ok ? refusedText(o.w, o.h, fps) : Math.min(o.w, o.h) === 1440 ? tr('export.size.qhdHint') : undefined }
   })
-  const fpsOptions: SelectOption[] = FRAME_RATES.map((f) => {
+  const fpsOptions: SelectOption[] = rateChoices.map((f) => {
     const v = verdictOf(outW, outH, f)
-    return { value: String(f), label: tr(Math.abs(f - project.settings.fps) < 1e-6 ? 'export.fps.project' : 'export.fps.option', { fps: localNum(fpsLabel(f)) }) + noteOf(v), disabled: v?.ok === false, hint: v && !v.ok ? refusedText(outW, outH, f) : undefined }
+    const isProject = Math.abs(f - project.settings.fps) < 1e-6
+    const isSource = sourceFps !== null && Math.abs(f - sourceFps) < 1e-6
+    const labelKey = isProject ? 'export.fps.project' : isSource ? 'export.fps.source' : 'export.fps.option'
+    return { value: String(f), label: tr(labelKey, { fps: localNum(fpsLabel(f)) }) + noteOf(v), disabled: v?.ok === false, hint: v && !v.ok ? refusedText(outW, outH, f) : undefined }
   })
   const videoFormats: SelectOption[] = EXPORT_FORMATS.filter((f) => !f.audioOnly).map((f) => ({
     value: f.id,

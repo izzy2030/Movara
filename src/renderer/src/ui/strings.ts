@@ -440,6 +440,7 @@ export const STRINGS = {
   'export.encoder.closed': { en: 'not available here', tr: 'burada yok' },
   'export.fps.option': { en: '{fps} fps', tr: '{fps} kare/sn' },
   'export.fps.project': { en: '{fps} fps (project)', tr: '{fps} kare/sn (proje)' },
+  'export.fps.source': { en: '{fps} fps (source)', tr: '{fps} kare/sn (kaynak)' },
   'export.undecodable': { en: 'The video was not exported. {n} file(s) cannot be decoded on this computer: {names}. Convert them to H.264 (or install the system decoder for their format), then export again.', tr: 'Video dışa aktarılmadı. {n} dosya bu bilgisayarda çözülemiyor: {names}. Onları H.264 biçimine çevirin (ya da biçimlerinin sistem çözücüsünü kurun), sonra yeniden dışa aktarın.' },
   'export.mix.start': { en: 'Mixing the sound', tr: 'Ses karıştırılıyor' },
   'export.mix.voice': { en: 'Mixing the sound: reading the voice, {i} of {n}', tr: 'Ses karıştırılıyor: konuşma okunuyor, {i} / {n}' },

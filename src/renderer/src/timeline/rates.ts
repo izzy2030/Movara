@@ -48,16 +48,32 @@ export function fpsLabel(fps: number): string {
 }
 
 /**
- * The listed rate a source's measured rate is (within 0.05 %), or null (a
- * variable or unusual rate: the project keeps its own). A 29.97 phone file
- * measures 29.97, a 25 fps camera 25.
+ * The listed rate a source's measured rate is (nearest in FRAME_RATES within
+ * 0.5 %, keeping 23.976 / 29.97 / 59.94 distinct from 24 / 30 / 60 because
+ * NTSC pairs sit 0.1 % apart and nearest wins), or null (a variable or
+ * unusual rate: the project keeps its own).
  */
 export function listedRate(measured: number | undefined): number | null {
   if (!measured || !Number.isFinite(measured) || measured <= 0) return null
-  // The nearest, within 0.05 % (29.97 and 30 are 0.1 % apart).
   let best: number | null = null
-  for (const r of FRAME_RATES) if (Math.abs(measured - r) / r < 0.0005 && (best === null || Math.abs(measured - r) < Math.abs(measured - best))) best = r
+  for (const r of FRAME_RATES) {
+    if (Math.abs(measured - r) / r < 0.005 && (best === null || Math.abs(measured - r) < Math.abs(measured - best))) best = r
+  }
   return best
+}
+
+/**
+ * The source frame rate a measured rate represents: a listed standard rate
+ * first, or a steady whole integer rate (e.g. 23, 48, 120 fps) within 0.5 %
+ * of its integer value; else null (variable rates keep the project rate).
+ */
+export function detectedRate(measured: number | undefined): number | null {
+  const listed = listedRate(measured)
+  if (listed !== null) return listed
+  if (!measured || !Number.isFinite(measured) || measured <= 0) return null
+  const whole = Math.round(measured)
+  if (whole >= 12 && whole <= 240 && Math.abs(measured - whole) / whole < 0.005) return whole
+  return null
 }
 
 function isProjectEmptyForFirstVideo(
@@ -71,10 +87,10 @@ function isProjectEmptyForFirstVideo(
 
 /**
  * The rate an empty project takes when its first video comes in (decision
- * 4): that video's, when it is a listed rate; null otherwise. Empty means
- * nothing at all (phase Ç3 patch, G-2): no clip, no file in the project (a
- * video, a sound, a picture, a code film), no subtitle line, no title or
- * template. A rate picked by hand in a project that has anything stays.
+ * 4): that video's detected rate (listed or steady whole fps); null otherwise.
+ * Empty means nothing at all (phase Ç3 patch, G-2): no clip, no file in the
+ * project (a video, a sound, a picture, a code film), no subtitle line, no
+ * title or template. A rate picked by hand in a project that has anything stays.
  */
 export function firstVideoRate(
   project: { clips: Record<string, unknown>; assets: readonly { kind: string }[]; captions?: readonly unknown[]; templates?: readonly unknown[]; unknownTemplates?: readonly unknown[] },
@@ -82,7 +98,7 @@ export function firstVideoRate(
 ): number | null {
   if (!isProjectEmptyForFirstVideo(project)) return null
   const first = added.find((a) => a.kind === 'video' && !a.missing)
-  return first ? listedRate(first.fps) : null
+  return first ? detectedRate(first.fps) : null
 }
 
 /**
