@@ -774,7 +774,7 @@ export function App(): JSX.Element {
       // A streamed file's size: read from the file kept (its array is empty).
       let written = 0
       const exportWith = (s: ExportSettings): Promise<Uint8Array> =>
-        exportProjectMp4(project, { settings: s, signal, onProgress: progress, onPlan, ...(streamed ? { toPath: savePath!, onWritten: (n: number) => { written = n } } : {}) })
+        exportProjectMp4(project, { settings: s, signal, onProgress: progress, onPlan, onEncoder: (e) => plan({ encoder: e.summary }), ...(streamed ? { toPath: savePath!, onWritten: (n: number) => { written = n } } : {}) })
       let data: Uint8Array
       try {
         data = await exportWith(settings)

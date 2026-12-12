@@ -41,7 +41,8 @@ import {
   videoBitrateOf,
   youtubePresetHolds
 } from '../export/quality'
-import { codecLabel, exportVideoCodec, fpsLabel, probeEncoder, videoChoice, type EncoderPref, type EncoderVerdict, type VideoChoice } from '../export/encoder'
+import { codecLabel, exportVideoCodec, fpsLabel, hardwareFailed, probeEncoder, videoChoice, type EncoderPref, type EncoderVerdict, type VideoChoice } from '../export/encoder'
+import { decide, encoderLine, keptTimes, needsCpuAnswer, type EncoderDecision } from '../export/encoder-race'
 import { codeFilmsEnlarged, hdrShown } from '../export/preflight'
 import { exportMarks, markedRange, setExportMark, subscribeExportMarks } from '../export/marks'
 import { saveStillFrame } from '../export/still-save'
@@ -243,9 +244,10 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   const [videoNormalize, setVideoNormalize] = useState(() => rememberedFlag(VIDEO_NORMALIZE_KEY, normalizeByDefault('video', initialDefaults.preset)))
   const [soundNormalize, setSoundNormalize] = useState(() => rememberedFlag(SOUND_NORMALIZE_KEY, false))
   const [youtube, setYoutube] = useState(() => rememberedFlag(YOUTUBE_KEY, initialDefaults.youtube))
-  // The encoder (cila E): Automatic each time the window opens; Software is
-  // the way out of a graphics card's encoder that misbehaves.
-  const [encoderPref, setEncoderPref] = useState<EncoderPref>(() => rememberedChoice(ENCODER_KEY, ['auto', 'software'], 'auto'))
+  // The encoder (cila E): Automatic (the faster of the two on this computer,
+  // measured once: export/encoder-race.ts), the graphics card, or the CPU (the
+  // way out of a graphics card's encoder that misbehaves).
+  const [encoderPref, setEncoderPref] = useState<EncoderPref>(() => rememberedChoice(ENCODER_KEY, ['auto', 'hardware', 'software'], 'auto'))
   // An MP4's codec: H.264 (plays everywhere, the default) or H.265 (the
   // graphics card's encoder: smaller files, not always faster: encoder.ts).
   const [videoCodec, setVideoCodec] = useState<'avc' | 'hevc'>(() => rememberedChoice(VIDEO_CODEC_KEY, ['avc', 'hevc'], 'avc'))
@@ -400,6 +402,29 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outW, outH, fps, bitrateFactor, customMbps, out.video, encoderPref, videoFormat])
   const current = verdictOf(outW, outH, fps)
+  // Which encoder this export will use, and why: on Automatic, the faster
+  // one in this computer's earlier exports of the same choice (the first two
+  // exports time one each). The same decision the exporter makes.
+  const [decision, setDecision] = useState<EncoderDecision | undefined>()
+  useEffect(() => {
+    setDecision(undefined)
+    if (!out.video || !current?.ok) return
+    const c = videoChoice(codec, outW, outH, fps, bitrateFor(outW, outH, fps), encoderPref)
+    const times = keptTimes(c)
+    if (!needsCpuAnswer(encoderPref, current, times)) {
+      setDecision(decide(c, encoderPref, current, times, hardwareFailed(c)))
+      return
+    }
+    let live = true
+    void probeEncoder(videoChoice(codec, outW, outH, fps, bitrateFor(outW, outH, fps), 'software'))
+      .then((v) => v.ok, () => false)
+      .then((cpu) => live && setDecision(decide(c, encoderPref, current, times, hardwareFailed(c), cpu)))
+    return () => {
+      live = false
+    }
+    // (bitrateFor reads bitrateFactor and customMbps.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, codec, outW, outH, fps, bitrateFactor, customMbps, encoderPref, out.video])
   const noteOf = (v: EncoderVerdict | undefined): string => (!v ? '' : !v.ok ? ` (${tr('export.encoder.closed')})` : v.hw === 'prefer-software' ? ` (${tr('export.encoder.slow')})` : '')
 
   // ---- the range ----------------------------------------------------------
@@ -486,7 +511,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     container: k === 'sound' ? soundFormat : videoFormat,
     normalize: k === 'sound' ? soundNormalize : videoNormalize,
     ...(k === 'video' && !forSegments && youtube ? { youtube: true } : {}),
-    ...(k === 'video' && encoderPref === 'software' ? { encoder: 'software' as const } : {}),
+    ...(k === 'video' && encoderPref !== 'auto' ? { encoder: encoderPref } : {}),
     ...(k === 'video' && videoFormat === 'mp4' && videoCodec === 'hevc' ? { videoCodec: 'hevc' as const } : {}),
     videoBitrate: k === 'video' && customMbps > 0 ? customMbps * 1_000_000 : undefined,
     range: ranged ? [inPoint, outPoint] : undefined
@@ -676,6 +701,19 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                     <Field label={tr('export.format')}>
                       <Select testid="export.format" size="sm" value={videoFormat} options={videoFormats} onChange={(v) => { setVideoFormat(v as ExportContainer); custom() }} />
                     </Field>
+                    <Field label={tr('export.encoderPref')} more={tr('export.encoderPref.more')}>
+                      <Select
+                        testid="export.encoder-pref"
+                        size="sm"
+                        value={encoderPref}
+                        options={[
+                          { value: 'auto', label: tr('export.encoderPref.auto') },
+                          { value: 'hardware', label: tr('export.encoderPref.hardware') },
+                          { value: 'software', label: tr('export.encoderPref.software') }
+                        ]}
+                        onChange={(v) => setEncoderPref(v === 'hardware' || v === 'software' ? v : 'auto')}
+                      />
+                    </Field>
                     {videoFormat === 'mp4' && (
                       <Field label={tr('export.codec')}>
                         <Select testid="export.codec" size="sm" value={videoCodec} options={codecOptions} onChange={(v) => setVideoCodec(v === 'hevc' ? 'hevc' : 'avc')} />
@@ -715,7 +753,6 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                     )}
                   </div>
                   <div className="xw-checks">
-                    <Checkbox testid="export.prefer-software" label={tr('export.preferSoftware')} checked={encoderPref === 'software'} onChange={(v) => setEncoderPref(v ? 'software' : 'auto')} />
                     <Checkbox testid="export.normalize" label={tr('export.normalize')} checked={videoNormalize} onChange={(v) => { setVideoNormalize(v); custom() }} />
                     {!forSegments && (
                       <Checkbox
@@ -834,7 +871,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                     {k === 'video' && (
                       <>
                         <span>{tr('export.summary.video', { codec: codecLabel(codec), w: outW, h: outH, fps: localNum(fpsLabel(fps)), mbps: fmtNum(vBitrate / 1e6, 1, true) })}</span>
-                        <EncoderLine current={current} refused={refusedText(outW, outH, fps)} levelNote={!!levelNote} chosen={encoderPref === 'software'} />
+                        <EncoderLine current={current} decision={decision} refused={refusedText(outW, outH, fps)} levelNote={!!levelNote} />
                         <span>{audioLine(vFmt)}</span>
                       </>
                     )}
@@ -901,11 +938,13 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   )
 }
 
-/** "Encoder: hardware" (or software, or refused), its tip when there is
- *  something to know about it. */
-function EncoderLine({ current, refused, levelNote, chosen }: { current: EncoderVerdict | undefined; refused: string; levelNote: boolean; chosen: boolean }): JSX.Element {
+/** Which encoder makes the video and why: "Encoder: CPU (software), the
+ *  faster one in your exports here: 8.1 vs 10.6 ms a frame" (or the graphics card, or chosen, or
+ *  refused), its tip when there is something to know about it. */
+function EncoderLine({ current, decision, refused, levelNote }: { current: EncoderVerdict | undefined; decision: EncoderDecision | undefined; refused: string; levelNote: boolean }): JSX.Element {
   const tr = useT()
-  const text = !current ? tr('export.encoder.checking') : !current.ok ? refused : tr(current.hw === 'prefer-software' ? (chosen ? 'export.encoder.softwareChosen' : 'export.encoder.software') : 'export.encoder.hardware')
+  const said = decision ? encoderLine(decision) : null
+  const text = !current ? tr('export.encoder.checking') : !current.ok ? refused : said ? tr(said.key, said.params) : tr('export.encoder.checking')
   const line = (
     <span data-testid="export.encoder" className={current?.ok === false ? 'xw-refused' : undefined} tabIndex={levelNote ? 0 : undefined}>
       {text}

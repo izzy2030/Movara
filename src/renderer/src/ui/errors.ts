@@ -100,6 +100,17 @@ const RULES: Rule[] = [
   { re: /: choose another size, frame rate or quality\./, key: 'err.chooseOther' },
   { re: /this computer's hardware encoder does not take (H\.264|H\.265|VP9) at (\d+) × (\d+), ([\d.]+) fps; the software encoder made it \(slower, the same picture\)/, key: 'err.softwareMade', names: ['codec', 'w', 'h', 'fps'] },
   { re: /the render processes did not start in time/, key: 'err.lanesLate' },
+  // which encoder makes the video (the progress card: export/encoder-race.ts)
+  { re: /graphics card encoder \(faster in your exports here: ([\d.?]+) vs ([\d.?]+) ms a frame\)/, key: 'err.enc.hwFaster', names: ['a', 'b'] },
+  { re: /CPU encoder \(faster in your exports here: ([\d.?]+) vs ([\d.?]+) ms a frame\)/, key: 'err.enc.swFaster', names: ['a', 'b'] },
+  { re: /graphics card encoder \(timed in this export, to compare with the CPU\)/, key: 'err.enc.learnHw' },
+  { re: /CPU encoder \(timed in this export, to compare with the graphics card\)/, key: 'err.enc.learnSw' },
+  { re: /graphics card encoder \(chosen\)/, key: 'err.enc.hwChosen' },
+  { re: /CPU encoder \(chosen\)/, key: 'err.enc.swChosen' },
+  { re: /CPU encoder \(the graphics card does not take this\)/, key: 'err.enc.swRefused' },
+  { re: /CPU encoder \(the graphics card failed earlier\)/, key: 'err.enc.swAfterFail' },
+  { re: /\bgraphics card encoder\b/, key: 'err.enc.hw' },
+  { re: /\bCPU encoder\b/, key: 'err.enc.sw' },
   { re: /Short (\d+) of (\d+) \((.+?)\): /, key: 'err.p.short', names: ['i', 'n', 'name'] },
   {
     re: /(A file|(\d+) files) used in the video can't be found: (.+?)\. (?:It was|They were) moved, renamed or deleted since the project was opened — relink (?:it|them) in the Media panel \(or take (?:it|them) off the timeline\)/,

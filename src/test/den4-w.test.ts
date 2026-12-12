@@ -146,7 +146,7 @@ test('the window runs them so: a save dialog once, the others beside it, a frame
   // The window's old Video / Sound only / This frame switch is gone.
   assert.equal(w.includes('testid="export.kind"'), false)
   // What existed is still wired: encoder, codec move, loudness, YouTube text, range, presets.
-  for (const x of ['probeEncoder', 'pickExportFormat', 'videoNormalize', 'soundNormalize', 'youtube: true', "encoder: 'software'", 'range: ranged', 'applyPreset', 'hdrShown', 'codeFilmsEnlarged', 'export.solo', 'customMbps']) assert.ok(w.includes(x), x)
+  for (const x of ['probeEncoder', 'pickExportFormat', 'videoNormalize', 'soundNormalize', 'youtube: true', 'encoder: encoderPref', 'range: ranged', 'applyPreset', 'hdrShown', 'codeFilmsEnlarged', 'export.solo', 'customMbps']) assert.ok(w.includes(x), x)
   const app = code('App.tsx')
   assert.match(app, /performExport = useCallback\(async \(settings: ExportSettings, chosen\?: string\): Promise<boolean>/)
   assert.match(code('export/still-save.ts'), /export async function saveStillFrame\(choice: StillChoice, at: \{ path\?: string; time\?: number \} = \{\}\): Promise<boolean>/)

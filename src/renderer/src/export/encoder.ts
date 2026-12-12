@@ -47,8 +47,10 @@ export interface VideoChoice {
   software?: boolean
 }
 
-/** What the export window's Encoder field is set to (cila E). */
-export type EncoderPref = 'auto' | 'software'
+/** What the export window's Encoder field is set to (cila E): Automatic (the
+ *  faster one on this computer: encoder-race.ts), the graphics card (it,
+ *  else the CPU when it refuses), or the CPU only. */
+export type EncoderPref = 'auto' | 'hardware' | 'software'
 
 /** The WebCodecs `hardwareAcceleration` hint for an encoder preference. */
 export function hardwareAccelerationFor(pref: EncoderPref): HwPref {

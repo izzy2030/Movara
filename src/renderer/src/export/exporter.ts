@@ -48,6 +48,7 @@ import { t, t as text } from '../ui/strings'
 import { codeFilmsEnlarged, hdrShown } from './preflight'
 import { PRODUCT_NAME } from '../../../shared/product'
 import { frameDone, timed, type ExportProfile } from './profile'
+import { chooseEncoder, encoderSummary, MIN_FRAMES, recordEncoderTime, WARM_FRAMES } from './encoder-race'
 
 /** A key frame every 4 s (export/quality.ts). */
 export { KEY_FRAME_INTERVAL }
@@ -99,7 +100,8 @@ export interface ExportSettings {
    *  A WebM is always VP9. */
   videoCodec?: 'avc' | 'hevc'
   /** The video encoder: 'software' never asks the graphics card's (the
-   *  export window's Encoder field, cila E). Unset or 'auto': hardware first. */
+   *  export window's Encoder field, cila E); 'hardware' the graphics card's
+   *  first; unset or 'auto' the faster one on this computer (encoder-race.ts). */
   encoder?: EncoderPref
   /** A GIF (container 'gif'): its width in pixels (the height in
    *  proportion); the frame rate is `fps` (KOLAY-PLAN.md, item 1). */
@@ -182,8 +184,9 @@ export interface ExportOptions {
    *  after a colon (settings.probePng). */
   onProbe?: (frame: number, hash: string) => void
   /** The video encoder the export uses, once asked (encoder.ts): its codec
-   *  string, hardware or software, the bitrate. */
-  onEncoder?: (info: { codecString: string; hw: HwPref; bitrate: number }) => void
+   *  string, hardware or software, the bitrate, and which one and why in
+   *  words ("CPU encoder (faster here: 124 vs 94 fps)": encoder-race.ts). */
+  onEncoder?: (info: { codecString: string; hw: HwPref; bitrate: number; summary: string }) => void
   /** Write the video to this path as it is made (a path the save dialog
    *  chose, or the film tool's in a dev build) and return an empty array:
    *  a long film is more than one buffer can hold (export/file-target.ts).
@@ -473,7 +476,12 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
         ? t('export.encoder.afterFail')
         : `this computer's hardware encoder does not take ${choice.codec === 'avc' ? 'H.264' : choice.codec === 'hevc' ? 'H.265' : 'VP9'} at ${outW} × ${outH}, ${fpsLabel(fps)} fps; the software encoder made it (slower, the same picture)`
     )
-  const encoder = { codecString: videoCodecString(choice), hw: verdict.hw }
+  // On Automatic, the faster of the two on this computer, learned from the
+  // exports themselves (encoder-race.ts): the CPU's encoder is asked only
+  // when this export would time it.
+  const decision = await chooseEncoder(choice, opts.settings?.encoder ?? 'auto', verdict, async () => (await probeEncoder(videoChoice(choice.codec, outW, outH, fps, videoBitrate, 'software'))).ok)
+  checkRenderCancelled(opts.signal)
+  const encoder = { codecString: videoCodecString(choice), hw: decision.hw }
   /** The graphics card's encoder failed on this choice (phase Ç3 patch,
    *  G-1): no restart inside this export; the session's answer for it is the
    *  software encoder from now on, and the sentence says so. */
@@ -487,7 +495,7 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
   // HDR footage, drawn through the SDR canvas (phase Ç3b, decision 7).
   const hdr = hdrShown(project, [rangeStart, rangeEnd])
   if (hdr.length) exportNote(t('export.hdr', { names: hdr.map((n) => `"${n}"`).join(', ') }))
-  opts.onEncoder?.({ ...encoder, bitrate: videoBitrate })
+  opts.onEncoder?.({ ...encoder, bitrate: videoBitrate, summary: encoderSummary(decision) })
   checkRenderCancelled(opts.signal)
   // A sound track when anything is heard: a clip (its keyframes count), a
   // sound (round 12b: a keyframed clip came out silent).
@@ -574,6 +582,9 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
   // The bar by measured cost (R29: export/progress.ts).
   const bar = new WorkBar(totalFrames, sound?.mix.totalWindows ?? 0, 0, FRAMES_END)
   let windowsFed = 0
+  // The encoder's time over the frames after the first WARM_FRAMES.
+  let encoderMs = 0
+  let encoderFrames = 0
   // The video packets the encoder handed back (report R19: a late encoder
   // error can lose the film's tail without a word on Chromium 150).
   let packets = 0
@@ -589,7 +600,7 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
   }
 
   const profile = opts.profile
-  if (profile) profile.encoder = { hw: encoder.hw, codec: encoder.codecString }
+  if (profile) profile.encoder = { hw: encoder.hw, codec: encoder.codecString, why: encoderSummary(decision) }
   const setupT0 = performance.now()
   try {
     file = opts.toPath ? await fileTarget(opts.toPath) : null
@@ -672,7 +683,13 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
       if (contextLost) throw lostError()
       if (probes?.has(i)) opts.onProbe?.(i, await probeHash(drawer.canvas, opts.settings?.probePng))
       const source = videoSource
+      const e0 = performance.now()
       await timed(profile, 'encode', () => cancellable(encode(source.add(frameTime(i, fps), frameTime(i + 1, fps) - frameTime(i, fps))), opts.signal))
+      // The encoder's part of the frame, once it is going (encoder-race.ts).
+      if (i >= WARM_FRAMES) {
+        encoderMs += performance.now() - e0
+        encoderFrames++
+      }
       frameDone(profile, performance.now() - f0)
       // (The checks' fault point: an encoder that fails on a frame.)
       if (i === 1 && opts.fault) await encode(Promise.resolve().then(() => opts.fault?.('encoding')))
@@ -695,6 +712,9 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
     opts.onProgress(0.99, t('export.verify.checking'))
     const problem = await verifyWritten(file ? file.source(opts.signal) : new BufferSource((target as BufferTarget).buffer!), { frames: totalFrames, duration: frameTime(totalFrames, fps), fps, audio: !!audioSource }, opts.signal)
     if (problem) throw new Error(t('export.verify.failed', { what: problem }))
+    // This encoder's time a frame, kept: what Automatic chooses by next time
+    // (not when the GPU was waited on after each frame: that changes it).
+    if (totalFrames >= MIN_FRAMES && encoderFrames > 0 && !profile?.flush) recordEncoderTime(choice, encoder.hw, encoderMs / encoderFrames)
     if (profile) profile.ms.finish += performance.now() - finishT0
     // The last moment a Cancel holds (R-1): until the finished .part replaces
     // the target, Cancel drops it and the old file stays; from here on the

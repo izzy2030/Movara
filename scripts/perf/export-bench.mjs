@@ -16,13 +16,15 @@
 //                  every two seconds: a heavier composite
 //
 // Ways each is exported (the median of --runs, after one warm-up):
-//   hw        the hardware encoder first (the app's default), no flush:
+//   hw        the graphics card's encoder (Encoder: Graphics card), no flush:
 //             the true speed
 //   hw.flush  the same, waiting for the GPU after each frame's draw, so the
 //             draw's real cost shows apart from the encoder's (a little slower)
 //   sw        the software encoder
 //   hevc      an H.265 MP4 (the graphics card's encoder; some cards offer
 //             hardware H.264 only up to 1080p)
+//   auto      Encoder: Automatic, the faster of the two on this PC
+//             (export/encoder-race.ts; the row's notes say which and why)
 //   parallel  the parallel export (workers 'auto'): only fps, its lanes are
 //             other processes
 //
@@ -172,10 +174,11 @@ try {
       { name: '1080p.layered', p: layered(), range: [5, 5 + (spec.seconds ?? 20)] }
     ]
     const ways = [
-      { way: 'hw', encoder: 'auto', flush: false },
-      { way: 'hw.flush', encoder: 'auto', flush: true },
+      { way: 'hw', encoder: 'hardware', flush: false },
+      { way: 'hw.flush', encoder: 'hardware', flush: true },
       { way: 'sw', encoder: 'software', flush: false },
-      { way: 'hevc', encoder: 'auto', flush: false, videoCodec: 'hevc' },
+      { way: 'hevc', encoder: 'hardware', flush: false, videoCodec: 'hevc' },
+      { way: 'auto', encoder: 'auto', flush: false },
       { way: 'parallel', encoder: 'auto', flush: false, workers: 'auto' }
     ]
 
@@ -251,7 +254,7 @@ console.log(pad('', 24) + pad('', 8) + 'ms per frame' + ' '.repeat(28) + 'ms (on
 for (const r of result.rows) {
   if (r.error) { console.log(pad(r.name, 24) + 'FAILED: ' + r.error); continue }
   const f = r.perFrameMs ?? {}
-  const notes = [r.encoder ? `${r.encoder.hw.replace('prefer-', '')} ${r.encoder.codec}` : '', r.plan && r.plan.workers > 1 ? `${r.plan.workers} lanes` : r.plan && r.name.endsWith('parallel') ? `1 lane: ${r.plan.why}` : '', `worst ${r.worstFrameMs ?? '-'} ms`].filter(Boolean).join(' · ')
+  const notes = [r.encoder ? `${r.encoder.hw.replace('prefer-', '')} ${r.encoder.codec}${r.name.endsWith('.auto') && r.encoder.why ? ` (${r.encoder.why})` : ''}` : '', r.plan && r.plan.workers > 1 ? `${r.plan.workers} lanes` : r.plan && r.name.endsWith('parallel') ? `1 lane: ${r.plan.why}` : '', `worst ${r.worstFrameMs ?? '-'} ms`].filter(Boolean).join(' · ')
   console.log(pad(r.name, 24) + pad(r.fps.toFixed(1), 8) + pad(num(f.decode), 8) + pad(num(f.draw), 8) + pad(num(f.flush), 8) + pad(num(f.encode), 8) + pad(num(f.sound), 8) + pad(f.setup === undefined ? '' : Math.round(f.setup), 9) + pad(f.finish === undefined ? '' : Math.round(f.finish), 9) + notes)
 }
 console.log(`\nWritten to ${OUT}`)

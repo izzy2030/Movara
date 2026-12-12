@@ -59,15 +59,20 @@ export async function runExportJob(
     else pending ??= setTimeout(show, wait)
   }
   // The lanes on the card too once the export knows them (a film drawn
-  // several at once); one lane says nothing, as before. Shown now, not at
-  // the next tick (the render processes not starting is told after the last).
+  // several at once); one lane says nothing, as before. And which encoder
+  // makes the video, and why ("CPU encoder (faster here: 124 vs 94 fps)").
+  // Shown now, not at the next tick (the render processes not starting is
+  // told after the last).
   const detail = info.detail
+  let lanes = ''
+  let encoder = ''
   const plan: RenderTracker['plan'] = (p) => {
     tracker?.plan(p)
-    if (detail !== undefined && p.workers !== undefined) {
-      meta.detail = p.workers > 1 ? `${detail} · ${p.workers} lanes` : detail
-      if (!signal.aborted) set({ progress: last, label: lastLabel })
-    }
+    if (detail === undefined || (p.workers === undefined && p.encoder === undefined)) return
+    if (p.workers !== undefined) lanes = p.workers > 1 ? `${p.workers} lanes` : ''
+    if (p.encoder !== undefined) encoder = p.encoder
+    meta.detail = [detail, encoder, lanes].filter(Boolean).join(' · ')
+    if (!signal.aborted) set({ progress: last, label: lastLabel })
   }
   const settle = (): void => {
     if (pending) clearTimeout(pending)

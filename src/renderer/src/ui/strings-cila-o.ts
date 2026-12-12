@@ -45,6 +45,5 @@ export const STRINGS_CILA_O = {
   'export.encoderChoice.auto.hint': { en: 'The graphics card’s encoder when it takes the choice, else the software one', tr: 'Ekran kartının kodlayıcısı seçimi kabul ediyorsa o, yoksa yazılım kodlayıcısı' },
   'export.encoderChoice.software': { en: 'Software', tr: 'Yazılım' },
   'export.encoderChoice.software.hint': { en: 'Never the graphics card: slower, the same picture. For a driver that fails or a file that must be the same on every computer', tr: 'Ekran kartı hiç kullanılmaz: daha yavaş, aynı görüntü. Hata veren bir sürücü ya da her bilgisayarda aynı olması gereken bir dosya için' },
-  'export.preferSoftware': { en: 'Prefer software encoder (better quality, slower)', tr: 'Yazılım kodlayıcısını yeğle (daha iyi kalite, daha yavaş)' },
-  'export.encoder.softwareChosen': { en: 'Encoder: software (chosen), slower', tr: 'Kodlayıcı: yazılım (seçildi), daha yavaş' }
+  'export.encoder.softwareChosen': { en: 'Encoder: CPU (software), chosen', tr: 'Kodlayıcı: işlemci (yazılım), seçildi' }
 } satisfies Record<string, Both>

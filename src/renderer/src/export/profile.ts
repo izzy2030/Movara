@@ -34,7 +34,7 @@ export interface ExportProfile {
   /** The slowest frame's decode + draw + flush + encode (ms). */
   worstFrameMs: number
   /** The encoder actually used ('prefer-hardware' or 'prefer-software', and its codec string). */
-  encoder?: { hw: string; codec: string }
+  encoder?: { hw: string; codec: string; why?: string }
 }
 
 export function newExportProfile(flush = false): ExportProfile {
