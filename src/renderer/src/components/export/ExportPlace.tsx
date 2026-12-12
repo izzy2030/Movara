@@ -60,7 +60,11 @@ export function useExportPlace(): { place: string | null; choose: () => Promise<
 /** The name and place fields. */
 export function NamePlace({ stem, onStem, place, onChoose }: { stem: string; onStem: (s: string) => void; place: string | null; onChoose: () => void }): JSX.Element {
   const t = useT()
-  const bad = stemProblem(stem) !== null
+  // Empty is not wrong while a name is being pasted or typed (only Export
+  // waits for one); a bad name is outlined red, the reason said in the
+  // window's right column, never under the field (the row would jump).
+  const problem = stemProblem(stem)
+  const bad = problem !== null && problem !== 'empty'
   const pasteName = async (): Promise<void> => {
     try {
       const text = api?.clipboardReadText ? await api.clipboardReadText() : await navigator.clipboard.readText()
@@ -76,7 +80,7 @@ export function NamePlace({ stem, onStem, place, onChoose }: { stem: string; onS
   }
   return (
     <div className="xw-where" data-testid="export.where">
-      <Field label={t('refp.export.name')} hint={bad ? t('refp.export.name.bad') : undefined}>
+      <Field label={t('refp.export.name')}>
         <div className="xw-name">
           <TextField size="sm" value={stem} onChange={onStem} invalid={bad} label={t('refp.export.name')} testid="export.name" />
           {stem.length > 0
@@ -84,7 +88,7 @@ export function NamePlace({ stem, onStem, place, onChoose }: { stem: string; onS
             : <IconButton className="xw-name-clear" size="sm" variant="ghost" icon="clipboard-paste" label={t('refp.export.name.paste')} onClick={() => void pasteName()} testid="export.name.paste" />}
         </div>
       </Field>
-      <Field label={t('refp.export.place')} hint={t('refp.export.place.hint')}>
+      <Field label={t('refp.export.place')} hint={place ? t('refp.export.place.hint') : undefined}>
         <div className="xw-place">
           <TextField size="sm" readOnly onChange={() => undefined} value={place ?? ''} placeholder={t('refp.export.place.none')} label={t('refp.export.place')} testid="export.place" title={place ?? undefined} />
           {api && <IconButton size="sm" variant="secondary" icon="folder-open" label={t('refp.export.place.choose')} onClick={onChoose} testid="export.place.choose" />}

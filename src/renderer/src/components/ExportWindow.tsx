@@ -15,7 +15,7 @@
 // its own tick; on the right what will be written, the check's one line
 // (Preflight.tsx) and what stops the export, red and first.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { Button, Checkbox, Dialog, Field, Icon, NumberField, Segmented, Select, Toggle, Tooltip, useT, type SegmentOption, type SelectOption } from '../ui'
+import { Button, Checkbox, Dialog, Field, Icon, NumberField, Segmented, Select, Toggle, Tooltip, useT, type IconName, type SegmentOption, type SelectOption } from '../ui'
 import { PreflightList } from './Preflight'
 import { type ExportSettings, stillSize, type StillSize } from '../export/exporter'
 import { EXPORT_FORMATS, formatOf, safeFileName, type ExportContainer } from '../export/formats'
@@ -494,7 +494,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   // phase 11b, U3.)
   const blockers: { id: string; text: string }[] = [
     ...(outs.length === 0 ? [{ id: 'none', text: tr('w4.export.blocked.none') }] : []),
-    ...(!forSegments && stemProblem(stem) !== null ? [{ id: 'name', text: tr('refp.export.name.bad') }] : []),
+    ...(!forSegments && stemProblem(stem) !== null ? [{ id: 'name', text: tr(stemProblem(stem) === 'empty' ? 'refp.export.name.empty' : 'refp.export.name.bad') }] : []),
     ...(moving && !forSegments && dur <= 0 ? [{ id: 'empty', text: tr('err.timelineEmpty') }] : []),
     ...(out.video && current?.ok === false ? [{ id: 'encoder', text: tr('w4.export.blocked.encoder', { why: refusedText(outW, outH, fps) }) }] : [])
   ]
@@ -632,7 +632,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   })
   const videoFormats: SelectOption[] = EXPORT_FORMATS.filter((f) => !f.audioOnly).map((f) => ({
     value: f.id,
-    label: f.label + (f.id === 'webm' && webmVerdict?.ok && webmVerdict.hw === 'prefer-software' ? ` (${tr('export.encoder.slow')})` : ''),
+    label: (f.id === 'mp4' ? 'MP4' : f.label) + (f.id === 'webm' && webmVerdict?.ok && webmVerdict.hw === 'prefer-software' ? ` (${tr('export.encoder.slow')})` : ''),
     hint: f.id === 'webm' && webmVerdict?.ok && webmVerdict.hw === 'prefer-software' ? tr('export.encoder.software') : undefined
   }))
   const codecOptions: SelectOption[] = [
@@ -694,25 +694,14 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
           <div className="xw-settings">
             <div className="xw-head">{tr('export.kind')}</div>
             <div className={out.video ? 'xw-out is-on' : 'xw-out'}>
-              <Checkbox testid="export.out.video" label={tr('export.kind.video')} checked={out.video} onChange={(v) => tick('video', v)} />
+              <OutHead icon="film" about={tr('export.out.video.about')} on={out.video}>
+                <Checkbox testid="export.out.video" label={tr('export.kind.video')} checked={out.video} onChange={(v) => tick('video', v)} />
+              </OutHead>
               {out.video && (
                 <div className="xw-out-body">
                   <div className="xw-grid">
                     <Field label={tr('export.format')}>
                       <Select testid="export.format" size="sm" value={videoFormat} options={videoFormats} onChange={(v) => { setVideoFormat(v as ExportContainer); custom() }} />
-                    </Field>
-                    <Field label={tr('export.encoderPref')} more={tr('export.encoderPref.more')}>
-                      <Select
-                        testid="export.encoder-pref"
-                        size="sm"
-                        value={encoderPref}
-                        options={[
-                          { value: 'auto', label: tr('export.encoderPref.auto') },
-                          { value: 'hardware', label: tr('export.encoderPref.hardware') },
-                          { value: 'software', label: tr('export.encoderPref.software') }
-                        ]}
-                        onChange={(v) => setEncoderPref(v === 'hardware' || v === 'software' ? v : 'auto')}
-                      />
                     </Field>
                     {videoFormat === 'mp4' && (
                       <Field label={tr('export.codec')}>
@@ -751,6 +740,20 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                         <NumberField className="export-bitrate" testid="export.mbps" size="sm" value={customMbps} min={CUSTOM_MBPS_MIN} max={CUSTOM_MBPS_MAX} step={0.01} decimals={2} unit="Mb/s" onChange={(v) => setCustomMbps(v)} />
                       </Field>
                     )}
+                    {/* Last: how it is made, after what it is. */}
+                    <Field label={tr('export.encoderPref')} more={tr('export.encoderPref.more')}>
+                      <Select
+                        testid="export.encoder-pref"
+                        size="sm"
+                        value={encoderPref}
+                        options={[
+                          { value: 'auto', label: tr('export.encoderPref.auto') },
+                          { value: 'hardware', label: tr('export.encoderPref.hardware') },
+                          { value: 'software', label: tr('export.encoderPref.software') }
+                        ]}
+                        onChange={(v) => setEncoderPref(v === 'hardware' || v === 'software' ? v : 'auto')}
+                      />
+                    </Field>
                   </div>
                   <div className="xw-checks">
                     <Checkbox testid="export.normalize" label={tr('export.normalize')} checked={videoNormalize} onChange={(v) => { setVideoNormalize(v); custom() }} />
@@ -771,7 +774,9 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
             </div>
             {!forSegments && (
               <div className={out.gif ? 'xw-out is-on' : 'xw-out'}>
-                <Checkbox testid="export.out.gif" label={tr('kolay.gif.out')} checked={out.gif} onChange={(v) => tick('gif', v)} />
+                <OutHead icon="image" about={tr('export.out.gif.about')} on={out.gif}>
+                  <Checkbox testid="export.out.gif" label={tr('kolay.gif.out')} checked={out.gif} onChange={(v) => tick('gif', v)} />
+                </OutHead>
                 {out.gif && (
                   <div className="xw-out-body">
                     <div className="xw-grid">
@@ -787,7 +792,9 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
               </div>
             )}
             <div className={out.sound ? 'xw-out is-on' : 'xw-out'}>
-              <Checkbox testid="export.out.sound" label={tr('export.kind.sound')} checked={out.sound} onChange={(v) => tick('sound', v)} />
+              <OutHead icon="volume-2" about={tr('export.out.sound.about')} on={out.sound}>
+                <Checkbox testid="export.out.sound" label={tr('export.kind.sound')} checked={out.sound} onChange={(v) => tick('sound', v)} />
+              </OutHead>
               {out.sound && (
                 <div className="xw-out-body">
                   <div className="xw-grid">
@@ -805,7 +812,9 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
               <p className="xw-hint">{tr('w4.export.out.segmentsOne')}</p>
             ) : (
               <div className={out.frame ? 'xw-out is-on' : 'xw-out'}>
-                <Checkbox testid="export.out.frame" label={tr('export.kind.frame')} checked={out.frame} onChange={(v) => tick('frame', v)} />
+                <OutHead icon="camera" about={tr('export.out.frame.about')} on={out.frame}>
+                  <Checkbox testid="export.out.frame" label={tr('export.kind.frame')} checked={out.frame} onChange={(v) => tick('frame', v)} />
+                </OutHead>
                 {out.frame && (
                   <div className="xw-out-body">
                     <Field label={tr('still.size')} hint={shortsMode ? tr('still.shorts') : undefined}>
@@ -867,27 +876,41 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                 <div className="xw-head">{tr('w4.export.files')}</div>
                 {outs.map((k) => (
                   <div key={k} className="xw-file" data-testid={`export.file.${k}`}>
-                    <span className="xw-file-name">{fileOf(k)}</span>
+                    <span className="xw-file-name">
+                      <Icon name={OUT_ICONS[k]} size={14} />
+                      <span>{fileOf(k)}</span>
+                    </span>
                     {k === 'video' && (
                       <>
-                        <span>{tr('export.summary.video', { codec: codecLabel(codec), w: outW, h: outH, fps: localNum(fpsLabel(fps)), mbps: fmtNum(vBitrate / 1e6, 1, true) })}</span>
-                        <EncoderLine current={current} decision={decision} refused={refusedText(outW, outH, fps)} levelNote={!!levelNote} />
-                        <span>{audioLine(vFmt)}</span>
+                        <Chips text={tr('export.summary.video', { codec: codecLabel(codec), w: outW, h: outH, fps: localNum(fpsLabel(fps)), mbps: fmtNum(vBitrate / 1e6, 1, true) })} />
+                        <Chips text={audioLine(vFmt)} icon="volume-2" />
+                        <span className="xw-enc">
+                          <Icon name={(decision?.hw ?? current?.hw) === 'prefer-hardware' ? 'gpu' : 'cpu'} size={14} />
+                          <EncoderLine current={current} decision={decision} refused={refusedText(outW, outH, fps)} levelNote={!!levelNote} />
+                        </span>
                       </>
                     )}
-                    {k === 'gif' && <span>{tr('kolay.gif.line', { w: gif.w, h: gif.h, fps: gifFps })}</span>}
-                    {k === 'sound' && <span>{audioLine(sFmt)}</span>}
-                    {k === 'frame' && <span>{tr('w4.export.frameLine', { w: still.w, h: still.h, format: stillFormat === 'jpeg' ? 'JPEG' : 'PNG', time: fmtNum(playhead, 2, true) })}</span>}
+                    {k === 'gif' && <Chips text={tr('kolay.gif.line', { w: gif.w, h: gif.h, fps: gifFps })} />}
+                    {k === 'sound' && <Chips text={audioLine(sFmt)} />}
+                    {k === 'frame' && <Chips text={tr('w4.export.frameLine', { w: still.w, h: still.h, format: stillFormat === 'jpeg' ? 'JPEG' : 'PNG', time: fmtNum(playhead, 2, true) })} />}
                   </div>
                 ))}
                 {cover && (
                   <div className="xw-file" data-testid="export.file.cover">
-                    <span className="xw-file-name">{coverName(stem)}</span>
-                    <span>{tr('refp.export.cover.file', { w: own.w, h: own.h, time: fmtNum(coverAt, 2, true) })}</span>
+                    <span className="xw-file-name">
+                      <Icon name="image" size={14} />
+                      <span>{coverName(stem)}</span>
+                    </span>
+                    <Chips text={tr('refp.export.cover.file', { w: own.w, h: own.h, time: fmtNum(coverAt, 2, true) })} />
                   </div>
                 )}
                 {outs.length > 1 && <span className="xw-file-note">{tr('w4.export.files.same')}</span>}
-                {moving && <span className="xw-total" data-testid="export.size">{tr('export.summary.size', { len: fmtTime(Math.max(0, seconds)), size: localNum(sizeLabel(estBytes)) })}</span>}
+                {moving && (
+                  <span className="xw-total" data-testid="export.size">
+                    <Icon name="hard-drive" size={13} />
+                    {tr('export.summary.size', { len: fmtTime(Math.max(0, seconds)), size: localNum(sizeLabel(estBytes)) })}
+                  </span>
+                )}
               </div>
             )}
             {moving && !forSegments && <PreflightList onGo={closeExportWindow} />}
@@ -935,6 +958,36 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
         </div>
       </div>
     </Dialog>
+  )
+}
+
+/** Each output's icon, in the window and its list of files. */
+const OUT_ICONS: Record<OutputKind, IconName> = { video: 'film', gif: 'image', sound: 'volume-2', frame: 'camera' }
+
+/** A file's line ("Video: H.264 · 1920 × 1080 · 30 fps") as small chips,
+ *  without the name before the colon (the file's icon and name say it). */
+function Chips({ text, icon }: { text: string; icon?: IconName }): JSX.Element {
+  const parts = text.replace(/^[^:·]{1,20}:\s*/, '').split(' · ').filter(Boolean)
+  return (
+    <span className="xw-chips">
+      {icon && <Icon name={icon} size={12} className="xw-chips-icon" />}
+      {parts.map((x, i) => (
+        <span key={i} className="xw-chip">
+          {x}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** An output's head: its tick, what it is (said while it is off), its icon. */
+function OutHead({ icon, about, on, children }: { icon: IconName; about: string; on: boolean; children: JSX.Element }): JSX.Element {
+  return (
+    <div className="xw-out-head">
+      {children}
+      {!on && <span className="xw-out-about">{about}</span>}
+      <Icon name={icon} size={15} className="xw-out-icon" />
+    </div>
   )
 }
 

@@ -23,9 +23,16 @@
 .xw-settings { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .xw-head { color: var(--text); font-size: var(--fs-13); font-weight: var(--fw-semibold); }
 /* An output: its tick, and under it (ticked) its own settings, set in. */
-.xw-out { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: var(--border-w) solid var(--line); border-radius: var(--r-card); }
-.xw-out.is-on { background: var(--bg-raised); border-color: transparent; }
+.xw-out { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: var(--border-w) solid var(--line); border-radius: var(--r-card); transition: background var(--dur-mid) var(--ease), border-color var(--dur-mid) var(--ease); }
+.xw-out:not(.is-on):hover { border-color: var(--line-strong); }
+/* Ticked: raised, with a thin green edge on the left (what will be written). */
+.xw-out.is-on { background: var(--bg-raised); border-color: transparent; box-shadow: inset 2px 0 0 var(--accent-line); }
 .xw-out .ui-check { font-weight: var(--fw-medium); }
+/* Its head: the tick, what it is (while off), its icon at the end. */
+.xw-out-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.xw-out-about { flex: 1; min-width: 0; overflow: hidden; color: var(--text-3); font-size: var(--fs-12); text-overflow: ellipsis; white-space: nowrap; }
+.xw-out-head .xw-out-icon { flex: none; margin-left: auto; color: var(--text-3); }
+.xw-out.is-on .xw-out-icon { color: var(--accent-text); }
 .xw-out-body { display: flex; flex-direction: column; gap: var(--space-2); padding-left: calc(var(--check) + var(--space-2)); }
 .xw-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2) var(--space-3); }
 /* The names here are short ("Format", "Kare hızı"): the room goes to the choice
@@ -58,10 +65,21 @@
   padding: var(--space-3); border-radius: var(--r-card); background: var(--bg-raised);
   color: var(--text-3); font-size: var(--fs-12); line-height: 1.4;
 }
-.xw-file { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.xw-file-name { overflow: hidden; color: var(--text); font-weight: var(--fw-medium); text-overflow: ellipsis; white-space: nowrap; }
+.xw-file { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.xw-file + .xw-file { padding-top: var(--space-2); border-top: var(--border-w) solid var(--line); }
+.xw-file-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--text); font-weight: var(--fw-medium); }
+.xw-file-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xw-file-name > .ui-icon { flex: none; color: var(--accent-text); }
+/* A file's settings, a chip each (as on the export's progress card). */
+.xw-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.xw-chips-icon { flex: none; color: var(--text-3); }
+.xw-chip { padding: 1px var(--space-2); border-radius: var(--r-ctl); background: var(--bg-app); color: var(--text-2); font-size: var(--fs-11); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Which encoder makes it, and why. */
+.xw-enc { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--text-2); }
+.xw-enc > .ui-icon { flex: none; margin-top: 1px; color: var(--note-text); }
 .xw-file-note { color: var(--text-3); font-size: var(--fs-11); }
-.xw-total { padding-top: var(--space-2); border-top: var(--border-w) solid var(--line); color: var(--text-2); }
+.xw-total { display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-2); border-top: var(--border-w) solid var(--line); color: var(--text); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+.xw-total > .ui-icon { flex: none; color: var(--text-3); }
 .xw-refused { color: var(--danger-text); }
 
 /* The check: one calm line that opens a grouped list. */

@@ -109,6 +109,9 @@ textarea:focus-visible {
    whole track, whose box ran over the value pill above it while it was
    dragged. */
 input.ui-range:focus-visible { outline: none; box-shadow: none; }
+/* A field with a mistake keeps its red while it is typed in (the ring was
+   green over it, the mistake hidden). */
+input.ui-input.is-invalid:focus-visible { outline-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 input.ui-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--focus-halo); }
 /* A filled button (the accent fill; audit E10): an accent edge on an accent
    fill does not show, and the halo alone reads at 1.7 : 1. Its ring stands
