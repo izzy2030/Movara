@@ -85,7 +85,7 @@ export const STRINGS_3C4 = {
   'win.export.srt.done': { en: 'Subtitles saved', tr: 'Altyazılar kaydedildi' },
   'win.export.voiceset.running': { en: 'Exporting the subtitles and the sound', tr: 'Altyazılar ve ses dışa aktarılıyor' },
   'win.export.voiceset.done': { en: 'Subtitles and sound exported', tr: 'Altyazılar ve ses dışa aktarıldı' },
-  'win.export.eta': { en: '{pct}% · {left} left · done about {at}', tr: '%{pct} · {left} kaldı · bitiş yaklaşık {at}' },
+  'win.export.eta': { en: '{left} left · done about {at}', tr: '{left} kaldı · bitiş yaklaşık {at}' },
   'win.export.pct': { en: '{pct}%', tr: '%{pct}' },
   'win.export.took': { en: 'took {t}', tr: '{t} sürdü' },
   'win.export.soFar': { en: '{t} so far', tr: 'şimdiye dek {t}' },

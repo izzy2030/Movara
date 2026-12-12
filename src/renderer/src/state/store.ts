@@ -76,6 +76,13 @@ export { codeFilmMix }
  * segment that no longer exists — so both New and Open reset through this one
  * helper rather than each keeping their own (previously diverging) list.
  */
+/** A finished export's card belongs to the outgoing project: it goes (fading
+ *  out, ExportProgress) when another project opens. One still running stays,
+ *  since it is still writing its file and has its Cancel. */
+function finishedExportGone(s: { exportStatus: EditorState['exportStatus'] }): { exportStatus?: null } {
+  return s.exportStatus?.done ? { exportStatus: null } : {}
+}
+
 function freshSessionState(): {
   currentTime: number
   playing: boolean
@@ -574,7 +581,7 @@ export const useStore = create<EditorState>((set, get) => {
       project.uid = newProjectUid()
       // A candidate was made from the outgoing project.
       candidate.clear()
-      set((s) => ({ project, savedProject: project, projectVersion: versions.record('load', project), ...freshSessionState(), editSeq: s.editSeq + 1 }))
+      set((s) => ({ project, savedProject: project, projectVersion: versions.record('load', project), ...freshSessionState(), ...finishedExportGone(s), editSeq: s.editSeq + 1 }))
     },
 
     loadProject: (p) => {
@@ -582,7 +589,7 @@ export const useStore = create<EditorState>((set, get) => {
       runtimeExtras.clear()
       noteImages.clear()
       candidate.clear()
-      set((s) => ({ project: p, savedProject: p, projectVersion: versions.record('load', p), ...freshSessionState(), editSeq: s.editSeq + 1 }))
+      set((s) => ({ project: p, savedProject: p, projectVersion: versions.record('load', p), ...freshSessionState(), ...finishedExportGone(s), editSeq: s.editSeq + 1 }))
     },
 
     copyClipAnimation: (clipId) => {

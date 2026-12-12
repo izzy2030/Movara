@@ -34,7 +34,7 @@ export const NAMES = [
   // Text, subtitles, notes.
   'type', 'captions', 'text-align-start', 'pencil', 'sticky-note', 'eraser', 'search', 'list-filter',
   // Panels and settings.
-  'settings', 'sliders-horizontal', 'layout-grid', 'layout-list', 'keyboard', 'code', 'terminal', 'smartphone', 'zap', 'hourglass',
+  'settings', 'sliders-horizontal', 'layout-grid', 'layout-list', 'keyboard', 'code', 'terminal', 'smartphone', 'zap', 'hourglass', 'cpu', 'gpu', 'clock', 'hard-drive',
   // The agent and states.
   'bot', 'send', 'info', 'circle-question-mark', 'circle-check', 'circle-x', 'triangle-exclamation-point', 'loader-circle',
   // Arayüz v4: the Inspector's cards and the left panel's categories.

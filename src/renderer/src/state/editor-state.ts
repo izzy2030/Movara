@@ -107,6 +107,16 @@ export interface EditorState {
     startedAt?: number
     /** "1920 × 1080 · 60 fps · MP4 (H.264) · High" */
     detail?: string
+    /** Which encoder makes the video, and why ("CPU encoder (faster in your
+     *  exports here: 6.6 vs 8.0 ms a frame)"), and whether it is the
+     *  graphics card's: the card's own line. */
+    encoder?: string
+    encoderHw?: boolean
+    /** How many lanes draw the film at once (shown when more than one). */
+    lanes?: number
+    /** What the export wants said about its result (a loudness target it
+     *  did not reach, how many Shorts were saved before a Cancel). */
+    notes?: string[]
     /** File name, or "N files → folder" for a batch. */
     target?: string
     /** Set when the job is over; the panel then shows the result actions. */

@@ -13,7 +13,7 @@ export interface RenderTracker {
   progress(fraction: number, label: string): void
   /** What the export found out once it started: its frames, its lanes, its
    *  encoder (in words: the progress card shows it; the status file does not). */
-  plan(p: { frames?: number; fps?: number; workers?: number; encoder?: string }): void
+  plan(p: { frames?: number; fps?: number; workers?: number; encoder?: string; encoderHw?: boolean }): void
   end(state: Exclude<RenderStatus['state'], 'running'>, extra?: { error?: string; output?: string }): Promise<void>
 }
 

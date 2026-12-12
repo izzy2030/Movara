@@ -32,7 +32,7 @@ export async function runExportJob(
 ): Promise<boolean> {
   const signal = beginExportJob()
   const tracker = info.render ? trackRender(info.render, signal) : null
-  const meta = { kind, startedAt: performance.now(), detail: info.detail, target: info.target }
+  const meta: { kind: ExportKind; startedAt: number; detail?: string; target?: string; encoder?: string; encoderHw?: boolean; lanes?: number; notes?: string[] } = { kind, startedAt: performance.now(), detail: info.detail, target: info.target }
   const set = (patch: Partial<NonNullable<ReturnType<typeof useStore.getState>['exportStatus']>>): void =>
     useStore.getState().setExportStatus({ ...meta, progress: 0, label: '', ...patch })
   let last = 0
@@ -60,18 +60,17 @@ export async function runExportJob(
   }
   // The lanes on the card too once the export knows them (a film drawn
   // several at once); one lane says nothing, as before. And which encoder
-  // makes the video, and why ("CPU encoder (faster here: 124 vs 94 fps)").
-  // Shown now, not at the next tick (the render processes not starting is
-  // told after the last).
-  const detail = info.detail
-  let lanes = ''
-  let encoder = ''
+  // makes the video, and why ("CPU encoder (faster in your exports here:
+  // 6.6 vs 8.0 ms a frame)"). Shown now, not at the next tick (the render
+  // processes not starting is told after the last).
   const plan: RenderTracker['plan'] = (p) => {
     tracker?.plan(p)
-    if (detail === undefined || (p.workers === undefined && p.encoder === undefined)) return
-    if (p.workers !== undefined) lanes = p.workers > 1 ? `${p.workers} lanes` : ''
-    if (p.encoder !== undefined) encoder = p.encoder
-    meta.detail = [detail, encoder, lanes].filter(Boolean).join(' · ')
+    if (p.workers === undefined && p.encoder === undefined) return
+    if (p.workers !== undefined) meta.lanes = p.workers
+    if (p.encoder !== undefined) {
+      meta.encoder = p.encoder
+      meta.encoderHw = p.encoderHw
+    }
     if (!signal.aborted) set({ progress: last, label: lastLabel })
   }
   const settle = (): void => {
@@ -94,7 +93,7 @@ export async function runExportJob(
     // not reach, a frame it could not read): beside the result, not hidden
     // behind a plain "Done".
     const notes = exportJobNotes()
-    if (notes.length) meta.detail = [meta.detail, ...notes.map((n) => `⚠ ${n}`)].filter(Boolean).join(' · ')
+    if (notes.length) meta.notes = notes
     set({ ...result, progress: 1, label: 'Done', done: true, cancelling: false, endedAt: performance.now() })
     await tracker?.end('done', result.path ? { output: result.path } : {})
     if (info.render && (kind === 'video' || kind === 'shorts')) {
@@ -108,7 +107,7 @@ export async function runExportJob(
     // What a work stopped part-way wants said (a Shorts batch: which Short,
     // how many were saved and where; phase Ç3 patch, R-4).
     const said = (err as { said?: unknown } | null)?.said
-    if (cancelled && typeof said === 'string') meta.detail = [meta.detail, said].filter(Boolean).join(' · ')
+    if (cancelled && typeof said === 'string') meta.notes = [said]
     if (cancelled) set({ progress: last, label: 'Cancelled', done: true, cancelled: true, cancelling: false, endedAt: performance.now() })
     else set({ progress: 1, label: 'Failed', done: true, cancelling: false, error, endedAt: performance.now() })
     await tracker?.end(cancelled ? 'cancelled' : 'failed', cancelled ? {} : { error })
