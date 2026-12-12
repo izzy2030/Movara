@@ -95,9 +95,10 @@ const RULES: Rule[] = [
   { re: /Export produced no data\./, key: 'err.noData' },
   { re: /The timeline is empty — add some clips first\./, key: 'err.timelineEmpty' },
   { re: /The selected range is empty\./, key: 'err.rangeEmpty' },
-  { re: /This computer's video encoder does not take (H\.264|VP9) at (\d+) × (\d+), ([\d.]+) fps, ([\d.]+) Mbps \(neither its hardware nor its software encoder\)/, key: 'err.encoderRefuses', names: ['codec', 'w', 'h', 'fps', 'mbps'] },
+  { re: /This computer's video encoder does not take (H\.264|H\.265|VP9) at (\d+) × (\d+), ([\d.]+) fps, ([\d.]+) Mbps \(neither its hardware nor its software encoder\)/, key: 'err.encoderRefuses', names: ['codec', 'w', 'h', 'fps', 'mbps'] },
+  { re: /This computer does not encode H\.265 at (\d+) × (\d+), ([\d.]+) fps, ([\d.]+) Mbps \(H\.265 is encoded by the graphics card; choose H\.264 instead\)/, key: 'err.encoderRefusesHevc', names: ['w', 'h', 'fps', 'mbps'] },
   { re: /: choose another size, frame rate or quality\./, key: 'err.chooseOther' },
-  { re: /this computer's hardware encoder does not take (H\.264|VP9) at (\d+) × (\d+), ([\d.]+) fps; the software encoder made it \(slower, the same picture\)/, key: 'err.softwareMade', names: ['codec', 'w', 'h', 'fps'] },
+  { re: /this computer's hardware encoder does not take (H\.264|H\.265|VP9) at (\d+) × (\d+), ([\d.]+) fps; the software encoder made it \(slower, the same picture\)/, key: 'err.softwareMade', names: ['codec', 'w', 'h', 'fps'] },
   { re: /the render processes did not start in time/, key: 'err.lanesLate' },
   { re: /Short (\d+) of (\d+) \((.+?)\): /, key: 'err.p.short', names: ['i', 'n', 'name'] },
   {

@@ -25,6 +25,7 @@
     "e2e": "node scripts/e2e/run.mjs",
     "e2e:halka": "node scripts/e2e/run.mjs --ring",
     "perf": "node scripts/perf/run.mjs",
+    "perf:export": "node scripts/perf/export-bench.mjs",
     "fuzz": "node scripts/fuzz.mjs",
     "mutate": "node scripts/mutate.mjs"
   },

@@ -20,7 +20,18 @@
 // Pure apart from `probeEncoder`'s default (VideoEncoder.isConfigSupported).
 import { fpsLabel } from '../timeline/rates'
 
-export type VideoCodecId = 'avc' | 'vp9'
+export type VideoCodecId = 'avc' | 'hevc' | 'vp9'
+
+/** The video codec an export in this container uses: a WebM is VP9; an MP4
+ *  is H.264 unless H.265 is asked. */
+export function exportVideoCodec(container: string, asked?: 'avc' | 'hevc'): VideoCodecId {
+  return container === 'webm' ? 'vp9' : asked === 'hevc' ? 'hevc' : 'avc'
+}
+
+/** A codec's name as people know it. */
+export function codecLabel(codec: VideoCodecId): string {
+  return codec === 'avc' ? 'H.264' : codec === 'hevc' ? 'H.265' : 'VP9'
+}
 export type HwPref = 'prefer-hardware' | 'prefer-software'
 
 export interface VideoChoice {
@@ -117,8 +128,49 @@ export function vp9Level(width: number, height: number, fps: number, bitrate: nu
   return 62
 }
 
+/**
+ * H.265 levels (ITU-T H.265 Table A.8, A.9): [general_level_idc (level × 30),
+ * MaxLumaPs (samples a picture), MaxLumaSr (samples a second), MaxBR of the
+ * Main tier (kbit/s)]. H.265 is offered for MP4 as the graphics card's
+ * codec (smaller files). It is not always faster: on an AMD Radeon RX 580,
+ * whose hardware H.264 stops at 1080p in Chromium, H.265 on the card ran
+ * at 17 fps at 4K against 28 fps for H.264 on a 12-core CPU, and about
+ * 30 % slower at 1080p (scripts/perf/export-bench.mjs, December 2026).
+ */
+const HEVC_LEVELS: [number, number, number, number][] = [
+  [30, 36_864, 552_960, 128],
+  [60, 122_880, 3_686_400, 1_500],
+  [63, 245_760, 7_372_800, 3_000],
+  [90, 552_960, 16_588_800, 6_000],
+  [93, 983_040, 33_177_600, 10_000],
+  [120, 2_228_224, 66_846_720, 12_000],
+  [123, 2_228_224, 133_693_440, 20_000],
+  [150, 8_912_896, 267_386_880, 25_000],
+  [153, 8_912_896, 534_773_760, 40_000],
+  [156, 8_912_896, 1_069_547_520, 60_000],
+  [180, 35_651_584, 1_069_547_520, 60_000],
+  [183, 35_651_584, 2_139_095_040, 120_000],
+  [186, 35_651_584, 4_278_190_080, 240_000]
+]
+
+/** The H.265 (Main profile, Main tier) level for a frame size, rate and
+ *  bitrate, as general_level_idc (level × 30): the lowest that holds all
+ *  three (a side at most √(8 × MaxLumaPs); the NAL bitrate 1.1 × MaxBR),
+ *  else the highest. */
+export function hevcLevel(width: number, height: number, fps: number, bitrate: number): number {
+  const ps = width * height
+  for (const [level, maxPs, maxSr, maxBr] of HEVC_LEVELS) {
+    const side = Math.sqrt(8 * maxPs)
+    if (ps <= maxPs && width <= side && height <= side && ps * fps <= maxSr && bitrate <= maxBr * 1100) return level
+  }
+  return HEVC_LEVELS[HEVC_LEVELS.length - 1][0]
+}
+
 /** The codec string asked for (and encoded with). */
 export function videoCodecString(c: VideoChoice): string {
+  // H.265 Main profile, Main tier, as `hvc1` (the parameter sets in the MP4's
+  // sample description: what QuickTime and Apple devices ask for).
+  if (c.codec === 'hevc') return 'hvc1.1.6.L' + hevcLevel(c.width, c.height, c.fps, c.bitrate) + '.B0'
   if (c.codec === 'avc') return `avc1.6400${avcLevel(c.width, c.height, c.fps, c.bitrate).toString(16).padStart(2, '0')}`
   return `vp09.00.${String(vp9Level(c.width, c.height, c.fps, c.bitrate)).padStart(2, '0')}.08`
 }
@@ -135,7 +187,9 @@ export function encoderConfig(c: VideoChoice, hw: HwPref): VideoEncoderConfig {
     framerate: c.fps,
     hardwareAcceleration: hw,
     alpha: 'discard',
-    ...(c.codec === 'avc' ? { avc: { format: 'avc' as const } } : {})
+    ...(c.codec === 'avc' ? { avc: { format: 'avc' as const } } : {}),
+    // (Not in TypeScript's DOM types yet; WebCodecs' HEVC registration.)
+    ...(c.codec === 'hevc' ? ({ hevc: { format: 'hevc' } } as Partial<VideoEncoderConfig>) : {})
   }
 }
 
@@ -186,6 +240,8 @@ export { fpsLabel }
 
 /** Why a choice cannot be exported, in plain words. */
 export function refusal(c: VideoChoice): string {
+  if (c.codec === 'hevc')
+    return `This computer does not encode H.265 at ${c.width} × ${c.height}, ${fpsLabel(c.fps)} fps, ${(c.bitrate / 1e6).toFixed(1)} Mbps (H.265 is encoded by the graphics card; choose H.264 instead)`
   return `This computer's video encoder does not take ${c.codec === 'avc' ? 'H.264' : 'VP9'} at ${c.width} × ${c.height}, ${fpsLabel(c.fps)} fps, ${(c.bitrate / 1e6).toFixed(1)} Mbps (neither its hardware nor its software encoder)`
 }
 

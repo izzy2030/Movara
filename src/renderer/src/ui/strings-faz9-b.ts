@@ -73,6 +73,7 @@ export const STRINGS_FAZ9_B = {
   'err.noData': { en: 'Export produced no data.', tr: 'Dışa aktarma hiç veri üretmedi.' },
   'err.timelineEmpty': { en: 'The timeline is empty — add some clips first.', tr: 'Çizelge boş: önce birkaç klip ekle.' },
   'err.rangeEmpty': { en: 'The selected range is empty.', tr: 'Seçili aralık boş.' },
+  'err.encoderRefusesHevc': { en: 'This computer does not encode H.265 at {w} × {h}, {fps} fps, {mbps} Mbps (H.265 is encoded by the graphics card; choose H.264 instead)', tr: 'Bu bilgisayar H.265 biçimini {w} × {h}, {fps} kare/sn, {mbps} Mbps ile kodlamıyor (H.265 ekran kartında kodlanır; bunun yerine H.264 seçin)' },
   'err.encoderRefuses': { en: "This computer's video encoder does not take {codec} at {w} × {h}, {fps} fps, {mbps} Mbps (neither its hardware nor its software encoder)", tr: 'Bu bilgisayarın video kodlayıcısı {codec} biçimini {w} × {h}, {fps} kare/sn, {mbps} Mbps ile kodlamıyor (ne donanım ne yazılım kodlayıcısı)' },
   'err.chooseOther': { en: ': choose another size, frame rate or quality.', tr: ': başka bir boyut, kare hızı ya da kalite seç.' },
   'err.filesMissing': { en: "Files used in the video can't be found ({n}): {names}. Moved, renamed or deleted since the project was opened — relink in the Media panel (or take off the timeline)", tr: 'Videoda kullanılan {n} dosya bulunamıyor: {names}. Proje açıldığından beri taşındı, adı değişti ya da silindi: Medya panelinden yeniden bağla (ya da çizelgeden kaldır)' },

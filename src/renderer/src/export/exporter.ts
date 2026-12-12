@@ -42,11 +42,12 @@ import { ClipFrameCursor, FRAME_EPS, ReverseCursor, staleClips } from './frame-c
 import { normalizeNote } from './normalize'
 import { noteExportJob } from './job'
 import { api } from '../platform'
-import { fpsLabel, hardwareFailed, isEncoderFault, markHardwareFailed, probeEncoder, refusal, videoChoice, videoCodecString, type EncoderPref, type HwPref, type VideoChoice } from './encoder'
+import { exportVideoCodec, fpsLabel, hardwareFailed, isEncoderFault, markHardwareFailed, probeEncoder, refusal, videoChoice, videoCodecString, type EncoderPref, type HwPref, type VideoChoice } from './encoder'
 import { frameTime } from '../timeline/rates'
 import { t, t as text } from '../ui/strings'
 import { codeFilmsEnlarged, hdrShown } from './preflight'
 import { PRODUCT_NAME } from '../../../shared/product'
+import { frameDone, timed, type ExportProfile } from './profile'
 
 /** A key frame every 4 s (export/quality.ts). */
 export { KEY_FRAME_INTERVAL }
@@ -93,6 +94,10 @@ export interface ExportSettings {
   /** With `probe`: each probed frame's PNG too (after the hash and a colon,
    *  in base64), to compare the pixels themselves. */
   probePng?: boolean
+  /** The video codec of an MP4: H.264 (default) or H.265 (the graphics
+   *  card's encoder: smaller files, not always faster: encoder.ts).
+   *  A WebM is always VP9. */
+  videoCodec?: 'avc' | 'hevc'
   /** The video encoder: 'software' never asks the graphics card's (the
    *  export window's Encoder field, cila E). Unset or 'auto': hardware first. */
   encoder?: EncoderPref
@@ -190,6 +195,9 @@ export interface ExportOptions {
   /** The checks only (scripts/export-rig): called at a stage of the export
    *  ('opened': its file is open, nothing encoded yet), to throw there. */
   fault?: (stage: 'opened' | 'encoding') => void
+  /** The speed benchmark only (scripts/perf/export-bench.mjs): where a
+   *  single-window export's time goes (export/profile.ts). Unset: no extra work. */
+  profile?: ExportProfile
 }
 
 /** The best AAC bitrate this system's encoder takes at or under `asked`, for
@@ -455,7 +463,7 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
   // The encoder asked first, before the sound is mixed (phase Ç3a, decision
   // 2; report R2): the hardware encoder, else the software one (said), else
   // the export stops now with the reason. What is asked is what is encoded.
-  const choice: VideoChoice = videoChoice(container === 'webm' ? 'vp9' : 'avc', outW, outH, fps, videoBitrate, opts.settings?.encoder)
+  const choice: VideoChoice = videoChoice(exportVideoCodec(container, opts.settings?.videoCodec), outW, outH, fps, videoBitrate, opts.settings?.encoder)
   const verdict = await probeEncoder(choice)
   if (!verdict.ok || !verdict.hw) throw new Error(`The video was not exported. ${verdict.why ?? refusal(choice)}: choose another size, frame rate or quality.`)
   // (The software encoder chosen in the window is not news: nothing said.)
@@ -463,7 +471,7 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
     exportNote(
       hardwareFailed(choice)
         ? t('export.encoder.afterFail')
-        : `this computer's hardware encoder does not take ${choice.codec === 'avc' ? 'H.264' : 'VP9'} at ${outW} × ${outH}, ${fpsLabel(fps)} fps; the software encoder made it (slower, the same picture)`
+        : `this computer's hardware encoder does not take ${choice.codec === 'avc' ? 'H.264' : choice.codec === 'hevc' ? 'H.265' : 'VP9'} at ${outW} × ${outH}, ${fpsLabel(fps)} fps; the software encoder made it (slower, the same picture)`
     )
   const encoder = { codecString: videoCodecString(choice), hw: verdict.hw }
   /** The graphics card's encoder failed on this choice (phase Ç3 patch,
@@ -537,7 +545,7 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
   }
   checkRenderCancelled(opts.signal)
 
-  const drawer = frameDrawer(project, { w: outW, h: outH, shorts }, opts.signal)
+  const drawer = frameDrawer(project, { w: outW, h: outH, shorts }, opts.signal, opts.profile)
   // A lost graphics context stops the export with a sentence (phase Ç3b,
   // decision 5; report R17): frames drawn after it would be black, or the
   // export would fail later with a decoder's or encoder's own words. It is
@@ -580,6 +588,9 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
     }
   }
 
+  const profile = opts.profile
+  if (profile) profile.encoder = { hw: encoder.hw, codec: encoder.codecString }
+  const setupT0 = performance.now()
   try {
     file = opts.toPath ? await fileTarget(opts.toPath) : null
     // (The checks' fault point: the file is open, nothing encoded yet.)
@@ -629,18 +640,25 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
      *  most), or all that is left. */
     const feedSound = async (until: number): Promise<void> => {
       if (!sound || !audio) return
-      while (windowsFed < sound.mix.windows && windowsFed * MIX_WINDOW_SEC <= until) {
-        const t0 = performance.now()
-        const b = await sound.mix.next()
-        windowsFed++
-        if (b) await cancellable(audio.add(b), opts.signal)
-        bar.window(performance.now() - t0)
-        if (windowsFed >= sound.mix.windows) {
-          audio.close()
-          sound.finish()
+      const s0 = profile ? performance.now() : 0
+      try {
+        while (windowsFed < sound.mix.windows && windowsFed * MIX_WINDOW_SEC <= until) {
+          const t0 = performance.now()
+          const b = await sound.mix.next()
+          windowsFed++
+          if (b) await cancellable(audio.add(b), opts.signal)
+          bar.window(performance.now() - t0)
+          if (windowsFed >= sound.mix.windows) {
+            audio.close()
+            sound.finish()
+          }
         }
+      } finally {
+        if (profile) profile.ms.sound += performance.now() - s0
       }
     }
+
+    if (profile) profile.ms.setup += performance.now() - setupT0
 
     for (let i = 0; i < totalFrames; i++) {
       if (opts.signal?.aborted) throw new Error('Export cancelled')
@@ -653,7 +671,9 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
       await drawer.draw(t)
       if (contextLost) throw lostError()
       if (probes?.has(i)) opts.onProbe?.(i, await probeHash(drawer.canvas, opts.settings?.probePng))
-      await cancellable(encode(videoSource.add(frameTime(i, fps), frameTime(i + 1, fps) - frameTime(i, fps))), opts.signal)
+      const source = videoSource
+      await timed(profile, 'encode', () => cancellable(encode(source.add(frameTime(i, fps), frameTime(i + 1, fps) - frameTime(i, fps))), opts.signal))
+      frameDone(profile, performance.now() - f0)
       // (The checks' fault point: an encoder that fails on a frame.)
       if (i === 1 && opts.fault) await encode(Promise.resolve().then(() => opts.fault?.('encoding')))
       bar.frame(performance.now() - f0)
@@ -663,6 +683,7 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
     videoSource.close()
 
     opts.onProgress(FRAMES_END, `Writing the ${formatOf(container).ext.toUpperCase()} file`)
+    const finishT0 = performance.now()
     await cancellable(encode(output.finalize()), opts.signal)
     if (contextLost) throw lostError()
     // Every frame encoded, or no "Done" (R19).
@@ -674,6 +695,7 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
     opts.onProgress(0.99, t('export.verify.checking'))
     const problem = await verifyWritten(file ? file.source(opts.signal) : new BufferSource((target as BufferTarget).buffer!), { frames: totalFrames, duration: frameTime(totalFrames, fps), fps, audio: !!audioSource }, opts.signal)
     if (problem) throw new Error(t('export.verify.failed', { what: problem }))
+    if (profile) profile.ms.finish += performance.now() - finishT0
     // The last moment a Cancel holds (R-1): until the finished .part replaces
     // the target, Cancel drops it and the old file stays; from here on the
     // export is done (a Cancel pressed meanwhile does not undo the replace).
@@ -702,6 +724,15 @@ async function exportAwake(project: Project, opts: ExportOptions): Promise<Uint8
   const buffer = (target as BufferTarget).buffer
   if (!buffer) throw new Error('Export produced no data.')
   return new Uint8Array(buffer)
+}
+
+let flushCanvas: OffscreenCanvasRenderingContext2D | null = null
+/** Waits for the GPU to finish drawing `canvas` (the speed profile's flush). */
+function flushGpu(canvas: OffscreenCanvas): void {
+  flushCanvas ??= new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+  if (!flushCanvas) return
+  flushCanvas.drawImage(canvas, 0, 0, 1, 1, 0, 0, 1, 1)
+  flushCanvas.getImageData(0, 0, 1, 1)
 }
 
 /** A frame's pixels as a short hash (the exactness check), and with `png`
@@ -752,7 +783,7 @@ export interface DrawerSize {
   lenient?: boolean
 }
 
-export function frameDrawer(project: Project, size: DrawerSize, signal?: AbortSignal): FrameDrawer {
+export function frameDrawer(project: Project, size: DrawerSize, signal?: AbortSignal, profile?: ExportProfile): FrameDrawer {
   const { width, height } = project.settings
   const { w: outW, h: outH, shorts } = size
   const quality = size.quality ?? 'final'
@@ -911,6 +942,7 @@ export function frameDrawer(project: Project, size: DrawerSize, signal?: AbortSi
   const draw = async (t: number): Promise<void> => {
     // Advance the decoder cursor of every visible video clip (including
     // dissolve ghosts) to this time.
+    const decodeT0 = profile ? performance.now() : 0
     frameByClip.clear()
     leftOut.length = 0
     // Code films' frames of this moment (closed once it is drawn).
@@ -1015,8 +1047,13 @@ export function frameDrawer(project: Project, size: DrawerSize, signal?: AbortSi
     // The clips that are done with let their decoders go (time only moves
     // forward; one that comes back gets a new cursor, seeked to its place).
     for (const id of staleClips(lastSeen, t)) release(id)
+    if (profile) profile.ms.decode += performance.now() - decodeT0
     try {
-      await drawFrame(t)
+      await timed(profile, 'draw', () => drawFrame(t))
+      // A one-pixel read waits for the GPU to finish the frame. Read through
+      // a canvas of its own: reading the export's canvas back often would
+      // make the browser draw it on the CPU from then on (probeHash).
+      if (profile?.flush) await timed(profile, 'flush', () => flushGpu(canvas))
     } finally {
       for (const b of codeFrames) b.close()
     }

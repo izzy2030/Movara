@@ -37,7 +37,7 @@ import { formatOf, type ExportContainer } from './formats'
 import { joinFrames, joinedTime, onlyHere, probeSet, sameSetup, StretchQueue, stretchesOf, workerCount, type WorkerPlan } from './parallel-plan'
 import { drawStretch } from './render-worker'
 import { fileTarget, outputFormat, packetBounds } from './file-target'
-import { ENCODER_FAULT, type HwPref } from './encoder'
+import { ENCODER_FAULT, exportVideoCodec, type HwPref, type VideoCodecId } from './encoder'
 import { frameTime } from '../timeline/rates'
 
 /** What a lane is given: one stretch of the film. */
@@ -54,7 +54,7 @@ export interface RenderJob {
   rangeStart: number
   /** [first, end) frames, counted from the range's start. */
   frames: [number, number]
-  codec: 'avc' | 'vp9'
+  codec: VideoCodecId
   bitrate: number
   /** The codec string and the encoder the export asked for (encoder.ts). */
   codecString?: string
@@ -141,7 +141,7 @@ async function runParallel(project: Project, opts: ExportOptions, ctx: ParallelC
   const lanes = Math.max(1, Math.min(plan.n, stretches.length))
   opts.onPlan?.({ workers: lanes, why: plan.why, stretches })
   const jobId = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
-  const codec = container === 'webm' ? 'vp9' : 'avc'
+  const codec = exportVideoCodec(container, opts.settings?.videoCodec)
   const probes = probeSet(opts.settings?.probe, joinFrames(stretches))
   // Stops every lane: the person's Cancel, or a lane that failed.
   const inner = new AbortController()

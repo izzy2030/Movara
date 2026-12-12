@@ -41,7 +41,7 @@ import {
   videoBitrateOf,
   youtubePresetHolds
 } from '../export/quality'
-import { fpsLabel, probeEncoder, videoChoice, type EncoderPref, type EncoderVerdict, type VideoChoice } from '../export/encoder'
+import { codecLabel, exportVideoCodec, fpsLabel, probeEncoder, videoChoice, type EncoderPref, type EncoderVerdict, type VideoChoice } from '../export/encoder'
 import { codeFilmsEnlarged, hdrShown } from '../export/preflight'
 import { exportMarks, markedRange, setExportMark, subscribeExportMarks } from '../export/marks'
 import { saveStillFrame } from '../export/still-save'
@@ -107,6 +107,7 @@ const SOUND_FORMAT_KEY = 'snipp-export-sound-format'
 const VIDEO_NORMALIZE_KEY = 'snipp-export-video-normalize'
 const SOUND_NORMALIZE_KEY = 'snipp-export-sound-normalize'
 const ENCODER_KEY = 'snipp-export-encoder'
+const VIDEO_CODEC_KEY = 'snipp-export-video-codec'
 const remembered = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
@@ -245,6 +246,9 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   // The encoder (cila E): Automatic each time the window opens; Software is
   // the way out of a graphics card's encoder that misbehaves.
   const [encoderPref, setEncoderPref] = useState<EncoderPref>(() => rememberedChoice(ENCODER_KEY, ['auto', 'software'], 'auto'))
+  // An MP4's codec: H.264 (plays everywhere, the default) or H.265 (the
+  // graphics card's encoder: smaller files, not always faster: encoder.ts).
+  const [videoCodec, setVideoCodec] = useState<'avc' | 'hevc'>(() => rememberedChoice(VIDEO_CODEC_KEY, ['avc', 'hevc'], 'avc'))
   // These are profile preferences, not project settings. Save on every change
   // so closing the dialog or switching projects does not discard the choices.
   useEffect(() => {
@@ -260,7 +264,8 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     remember(SOUND_NORMALIZE_KEY, soundNormalize ? '1' : '0')
     remember(YOUTUBE_KEY, youtube ? '1' : '0')
     remember(ENCODER_KEY, encoderPref)
-  }, [preset, customMbps, target, resolutionScale, fps, bitrateFactor, videoFormat, soundFormat, videoNormalize, soundNormalize, youtube, encoderPref])
+    remember(VIDEO_CODEC_KEY, videoCodec)
+  }, [preset, customMbps, target, resolutionScale, fps, bitrateFactor, videoFormat, soundFormat, videoNormalize, soundNormalize, youtube, encoderPref, videoCodec])
   const vFmt = formatOf(videoFormat)
   const sFmt = formatOf(soundFormat)
   // A container this computer cannot encode moves, and the window says why
@@ -327,7 +332,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   const gifWidth = gifChoices.includes(gifWidthAsked) ? gifWidthAsked : gifChoices.filter((w) => w <= gifWidthAsked).pop() ?? gifChoices[0]
   const [gifFps, setGifFps] = useState(GIF_RATE_DEFAULT)
   const gif = gifSize(baseW, baseH, gifWidth)
-  const codec = videoFormat === 'webm' ? 'vp9' : 'avc'
+  const codec = exportVideoCodec(videoFormat, videoCodec)
   const bitrateFor = (w: number, h: number, f: number): number => (customMbps > 0 ? customMbps * 1_000_000 : videoBitrateOf(w, h, f, bitrateFactor))
   const choiceOf = (w: number, h: number, f: number): VideoChoice => videoChoice(codec, w, h, f, bitrateFor(w, h, f), encoderPref)
   const keyOf = (c: VideoChoice): string => `${c.codec}|${c.width}x${c.height}|${c.fps}|${c.bitrate}${c.software ? '|sw' : ''}`
@@ -372,7 +377,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
   }, [sizesKey, ratesKey, codec, bitrateFactor, customMbps, out.video, encoderPref, outW, outH, fps])
   const verdictOf = (w: number, h: number, f: number): EncoderVerdict | undefined => verdicts[keyOf(choiceOf(w, h, f))]
   const refusedText = (w: number, h: number, f: number): string =>
-    tr('export.encoder.refused', { codec: codec === 'avc' ? 'H.264' : 'VP9', size: `${w} × ${h}`, fps: localNum(fpsLabel(f)), mbps: fmtNum(bitrateFor(w, h, f) / 1e6, 1, true) })
+    tr(codec === 'hevc' ? 'export.encoder.refusedHevc' : 'export.encoder.refused', { codec: codecLabel(codec), size: `${w} × ${h}`, fps: localNum(fpsLabel(f)), mbps: fmtNum(bitrateFor(w, h, f) / 1e6, 1, true) })
   const [webmVerdict, setWebmVerdict] = useState<EncoderVerdict | undefined>()
   useEffect(() => {
     if (!out.video) return
@@ -382,6 +387,18 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
       live = false
     }
   }, [outW, outH, fps, bitrateFactor, out.video, encoderPref])
+  // Whether H.265 is there at this size (said beside it in the Codec field).
+  const [hevcVerdict, setHevcVerdict] = useState<EncoderVerdict | undefined>()
+  useEffect(() => {
+    if (!out.video || videoFormat !== 'mp4') return
+    let live = true
+    void probeEncoder(videoChoice('hevc', outW, outH, fps, bitrateFor(outW, outH, fps), encoderPref)).then((v) => live && setHevcVerdict(v))
+    return () => {
+      live = false
+    }
+    // (bitrateFor reads bitrateFactor and customMbps.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outW, outH, fps, bitrateFactor, customMbps, out.video, encoderPref, videoFormat])
   const current = verdictOf(outW, outH, fps)
   const noteOf = (v: EncoderVerdict | undefined): string => (!v ? '' : !v.ok ? ` (${tr('export.encoder.closed')})` : v.hw === 'prefer-software' ? ` (${tr('export.encoder.slow')})` : '')
 
@@ -470,6 +487,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     normalize: k === 'sound' ? soundNormalize : videoNormalize,
     ...(k === 'video' && !forSegments && youtube ? { youtube: true } : {}),
     ...(k === 'video' && encoderPref === 'software' ? { encoder: 'software' as const } : {}),
+    ...(k === 'video' && videoFormat === 'mp4' && videoCodec === 'hevc' ? { videoCodec: 'hevc' as const } : {}),
     videoBitrate: k === 'video' && customMbps > 0 ? customMbps * 1_000_000 : undefined,
     range: ranged ? [inPoint, outPoint] : undefined
   }
@@ -592,6 +610,14 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
     label: f.label + (f.id === 'webm' && webmVerdict?.ok && webmVerdict.hw === 'prefer-software' ? ` (${tr('export.encoder.slow')})` : ''),
     hint: f.id === 'webm' && webmVerdict?.ok && webmVerdict.hw === 'prefer-software' ? tr('export.encoder.software') : undefined
   }))
+  const codecOptions: SelectOption[] = [
+    { value: 'avc', label: tr('export.codec.h264') },
+    {
+      value: 'hevc',
+      label: tr('export.codec.h265') + (hevcVerdict && !hevcVerdict.ok ? ` (${tr('export.encoder.closed')})` : hevcVerdict?.hw === 'prefer-software' ? ` (${tr('export.encoder.slow')})` : ''),
+      hint: tr('export.codec.h265Hint')
+    }
+  ]
   const soundFormats: SelectOption[] = EXPORT_FORMATS.filter((f) => f.audioOnly).map((f) => ({ value: f.id, label: f.short }))
   const qualityOptions: SelectOption[] = [
     { value: String(QUALITY_STANDARD), label: tr('export.quality.standard') },
@@ -650,6 +676,11 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                     <Field label={tr('export.format')}>
                       <Select testid="export.format" size="sm" value={videoFormat} options={videoFormats} onChange={(v) => { setVideoFormat(v as ExportContainer); custom() }} />
                     </Field>
+                    {videoFormat === 'mp4' && (
+                      <Field label={tr('export.codec')}>
+                        <Select testid="export.codec" size="sm" value={videoCodec} options={codecOptions} onChange={(v) => setVideoCodec(v === 'hevc' ? 'hevc' : 'avc')} />
+                      </Field>
+                    )}
                     {shortsMode && !forSegments && (
                       <Field label={tr('export.target')}>
                         <Select testid="export.target" size="sm" value={target} options={[{ value: 'shorts', label: tr('export.target.shorts') }, { value: 'landscape', label: tr('export.target.landscape') }]} onChange={(v) => { setTarget(v as 'shorts' | 'landscape'); custom() }} />
@@ -802,7 +833,7 @@ function ExportBody({ req, onVideo, onSegments }: { req: Request; onVideo: OnVid
                     <span className="xw-file-name">{fileOf(k)}</span>
                     {k === 'video' && (
                       <>
-                        <span>{tr('export.summary.video', { codec: codec === 'avc' ? 'H.264' : 'VP9', w: outW, h: outH, fps: localNum(fpsLabel(fps)), mbps: fmtNum(vBitrate / 1e6, 1, true) })}</span>
+                        <span>{tr('export.summary.video', { codec: codecLabel(codec), w: outW, h: outH, fps: localNum(fpsLabel(fps)), mbps: fmtNum(vBitrate / 1e6, 1, true) })}</span>
                         <EncoderLine current={current} refused={refusedText(outW, outH, fps)} levelNote={!!levelNote} chosen={encoderPref === 'software'} />
                         <span>{audioLine(vFmt)}</span>
                       </>
